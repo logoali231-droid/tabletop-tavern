@@ -1,26 +1,36 @@
 import { MouseEvent } from 'react';
 import { GameState, ModalId } from '../types';
 import {
+  LARVA_PAYOUT,
   getClickValue,
   getFamiliarProgress,
   getFestival,
+  getLarvaDrain,
+  getLarvaStored,
   getPantheonBonus,
   getProduction,
+  getResearchStatus,
+  isResearchUnlocked,
+  isTavernHungry,
 } from '../utils/game';
+import { researchData } from '../data/gameData';
 import { formatNumber, formatRate } from '../utils/format';
 
 interface Props {
   state: GameState;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpen: (modal: ModalId) => void;
+  onPopLarva: (index: number) => void;
 }
 
-export default function ClickerArea({ state, onClick, onOpen }: Props) {
+export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Props) {
   const production = getProduction(state);
   const clickValue = getClickValue(state);
   const familiar = getFamiliarProgress(state);
   const festival = getFestival();
   const gods = getPantheonBonus(state).gods.length;
+  const research = getResearchStatus(state);
+  const hungry = isTavernHungry(state);
   const monthShort = new Date().toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
 
   return (
@@ -49,6 +59,44 @@ export default function ClickerArea({ state, onClick, onOpen }: Props) {
         <span className="tavern-button-label">Hospedar Sessão</span>
         <span className="tavern-button-sub">+{formatNumber(clickValue)} jogadores</span>
       </button>
+
+      {hungry ? (
+        <div className={`larva-den${state.larvae.length === 0 ? ' empty' : ''}`}>
+          <div className="larva-den-head">
+            <img src="/icons/larva.svg" alt="" className="larva-den-icon" />
+            <span className="larva-den-title">A Taverna Faminta</span>
+            <span className="larva-den-drain">
+              {state.larvae.length > 0
+                ? `−${Math.round(getLarvaDrain(state) * 100)}% jogadores`
+                : 'nenhuma larva'}
+            </span>
+          </div>
+          <div className="larva-row">
+            {state.larvae.map((larva, index) => (
+              <button
+                type="button"
+                className="larva"
+                key={`${larva.spawnedAt}-${index}`}
+                onClick={() => onPopLarva(index)}
+                title={`Estourar: +${formatNumber(larva.eaten * LARVA_PAYOUT)} jogadores`}
+                aria-label={`Estourar larva com ${formatNumber(larva.eaten * LARVA_PAYOUT)} jogadores`}
+              >
+                <img src="/icons/larva.svg" alt="" />
+                <span className="larva-eaten">{formatNumber(larva.eaten)}</span>
+              </button>
+            ))}
+            {state.larvae.length === 0 ? (
+              <span className="larva-hint">
+                Elas vão grudando com o tempo e sugam parte dos jogadores. Estoure para receber o que guardaram.
+              </span>
+            ) : (
+              <span className="larva-hint">
+                {formatNumber(getLarvaStored(state))} guardados · clique para estourar (+10%)
+              </span>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       <div className="world-strip">
         <button
@@ -81,6 +129,22 @@ export default function ClickerArea({ state, onClick, onOpen }: Props) {
           <span className="world-chip-label">Panteão</span>
           <span className="world-chip-value">{gods}/2</span>
         </button>
+        {isResearchUnlocked(state) ? (
+          <button
+            type="button"
+            className="world-chip"
+            onClick={() => onOpen('research')}
+            title="Centro de Pesquisa"
+          >
+            <img src="/icons/scroll.svg" alt="" className="game-icon" />
+            <span className="world-chip-label">Pesquisa</span>
+            <span className="world-chip-value">
+              {research.active
+                ? `${Math.round(research.progress)}%`
+                : `${state.research.done.length}/${researchData.length}`}
+            </span>
+          </button>
+        ) : null}
       </div>
 
       <div className="clicker-meta">

@@ -2,7 +2,7 @@ export type ResourceType = 'players' | 'gold' | 'dice' | 'inspiration' | 'fate';
 
 export type BuyAmount = 1 | 10 | 100 | 'max';
 
-export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon';
+export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research';
 
 export type Production = Record<ResourceType, number>;
 
@@ -48,6 +48,8 @@ export interface FamiliarState {
   xp: number;
   /** Active aura id, or null until the player picks one. */
   aura: string | null;
+  /** Versão da curva de XP do save; usada para reescalar saves antigos uma única vez. */
+  curve: number;
 }
 
 export interface FamiliarAuraData {
@@ -181,6 +183,12 @@ export interface GameState {
   festival: FestivalState;
   /** Two god slots; each god multiplies some resources and cuts others. */
   pantheon: (string | null)[];
+  /** Linha de pesquisa do Centro de Pesquisa; permanente como as bênçãos. */
+  research: ResearchState;
+  /** Larvas da Taverna Faminta agarradas agora; guardam o que sugam. */
+  larvae: Larva[];
+  /** Larvas estouradas na vida, permanente como as conquistas. */
+  larvaePopped: number;
   soundOn: boolean;
 }
 
@@ -314,6 +322,34 @@ export interface BossEncounter extends BossTemplate {
 export interface Pest {
   spawnedAt: number;
   clicks: number;
+}
+
+/** One project of the Centro de Pesquisa, done in order. */
+export interface ResearchData {
+  id: string;
+  name: string;
+  icon: string;
+  desc: string;
+  cost: { resource: ResourceType; amount: number };
+  /** Real minutes the research takes once started. */
+  minutes: number;
+}
+
+/** Progresso da linha de pesquisa; sobrevive a resets. */
+export interface ResearchState {
+  /** Projeto em andamento, ou null quando nada está sendo pesquisado. */
+  active: string | null;
+  /** Date.now() do início do projeto ativo. */
+  startedAt: number | null;
+  /** Projetos concluídos, na ordem em que foram terminados. */
+  done: string[];
+}
+
+/** A hungry larva glued to the tavern, holding the players it drained. */
+export interface Larva {
+  spawnedAt: number;
+  /** Jogadores já sugados; estourar devolve isso com juros. */
+  eaten: number;
 }
 
 export type EditorialBranch = 'Economia' | 'Destino' | 'Início';

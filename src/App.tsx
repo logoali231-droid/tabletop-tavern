@@ -1,12 +1,19 @@
 import { MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BossEncounter, BuyAmount, GameState, ModalId } from './types';
-import { achievementsData, buildingsData, upgradesData } from './data/gameData';
+import { achievementsData, buildingsData, researchData, upgradesData } from './data/gameData';
 import { formatNumber } from './utils/format';
 import { playSound } from './utils/sound';
 import {
   BOSS_FIRST_DELAY,
   BOSS_MIN_PLAYERS,
+  LARVA_FIRST_DELAY,
+  LARVA_MAX,
+  FAMILIAR_XP_BOSS,
+  FAMILIAR_XP_CLICK,
+  FAMILIAR_XP_HARVEST,
   FAMILIAR_XP_PER_SECOND,
+  FAMILIAR_XP_PRESTIGE,
+  FAMILIAR_XP_PUBLISH,
   FESTIVAL_POINTS_PER_SECOND,
   LEGACY_SAVE_KEY,
   PEST_CLICKS,
@@ -26,8 +33,17 @@ import {
   clearPantheonSlot,
   currentMonthKey,
   expelPest,
+  feedLarvae,
+  finishResearch,
+  getReadyResearch,
   grantArtificerDice,
+  isTavernHungry,
+  nextLarvaDelay,
   nextPestDelay,
+  popLarva as popLarvaAt,
+  spawnLarva,
+  startResearch,
+  RESEARCH_HUNGER_ID,
   tryBuyEditorial,
   tryBuyMastery,
   affordableUpgrades,
@@ -96,6 +112,7 @@ import StudioModal from './components/StudioModal';
 import FamiliarModal from './components/FamiliarModal';
 import FestivalModal from './components/FestivalModal';
 import PantheonModal from './components/PantheonModal';
+import ResearchModal from './components/ResearchModal';
 import HelpModal from './components/HelpModal';
 import Tutorial from './components/Tutorial';
 import { GARDEN_TUTORIAL_KEY, gardenTutorialSteps, TUTORIAL_KEY, tutorialSteps } from './data/tutorial';
@@ -159,6 +176,7 @@ export default function App() {
   const bossRef = useRef<BossEncounter | null>(null);
   const nextBossAt = useRef(Date.now() + BOSS_FIRST_DELAY * 1000);
   const nextPestAt = useRef(Date.now() + PEST_FIRST_DELAY);
+  const nextLarvaAt = useRef(Date.now() + LARVA_FIRST_DELAY);
   const modalRef = useRef<ModalId | null>(null);
   const tutorialRef = useRef<number | null>(null);
   const gardenTutorialRef = useRef<number | null>(null);
@@ -325,6 +343,37 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, []);
 
+  /* ---------------- Centro de Pesquisa e a Taverna Faminta ---------------- */
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const ready = getReadyResearch(stateRef.current);
+      if (!ready) return;
+      setState((previous) => finishResearch(previous, ready.id));
+      const hungry = ready.id === RESEARCH_HUNGER_ID;
+      pushToast({
+        title: hungry ? 'A Taverna Faminta despertou' : `Pesquisa concluída: ${ready.name}`,
+        desc: hungry
+          ? 'Larvas vão começar a grudar na taverna. Estoure-as para receber tudo o que guardaram.'
+          : 'O próximo projeto já está disponível no Centro de Pesquisa.',
+        icon: ready.icon,
+      });
+      if (hungry) nextLarvaAt.current = Date.now() + LARVA_FIRST_DELAY;
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [pushToast]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const current = stateRef.current;
+      if (!isTavernHungry(current) || current.larvae.length >= LARVA_MAX) return;
+      if (Date.now() < nextLarvaAt.current) return;
+      if (!spawnLarva(current)) return;
+      setState((previous) => spawnLarva(previous) ?? previous);
+      nextLarvaAt.current = Date.now() + nextLarvaDelay();
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   /* ---------------- game loop ---------------- */
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -342,6 +391,7 @@ export default function App() {
         for (const resource of RESOURCE_IDS) {
           addResource(next, resource, production[resource] * 0.1);
         }
+        if (next.larvae.length > 0) next.larvae = feedLarvae(next, production.players, 0.1);
         next.familiar = {
           ...next.familiar,
           xp: next.familiar.xp + FAMILIAR_XP_PER_SECOND * 0.1,
@@ -471,7 +521,7 @@ export default function App() {
       if (Math.random() < (diceGod ? 0.2 : 0.1)) addResource(next, 'dice', 1);
       if (Math.random() < (diceGod ? 0.04 : 0.02)) addResource(next, 'inspiration', 1);
       if (Math.random() < 0.01) addResource(next, 'gold', Math.max(5, production.gold * 12));
-      return applyAchievements(addFamiliarXp(addFestivalPoints(next, 1), 1));
+      return applyAchievements(addFamiliarXp(addFestivalPoints(next, 1), FAMILIAR_XP_CLICK));
     });
 
     if (event.clientX > 0 || event.clientY > 0) {
@@ -532,7 +582,7 @@ export default function App() {
     playSound('prestige', current.soundOn);
     stormQueue.current = [];
     resetBossClock();
-    setState((previous) => addFamiliarXp(prestigeReset(previous), 400));
+    setState((previous) => addFamiliarXp(prestigeReset(previous), FAMILIAR_XP_PRESTIGE));
     setModal(null);
     pushToast({ title: 'Nova campanha', desc: `Você ganhou ${gained} Destino.`, icon: '/icons/fate.svg' });
     scheduleGolden();
@@ -552,7 +602,7 @@ export default function App() {
     playSound('prestige', current.soundOn);
     stormQueue.current = [];
     resetBossClock();
-    setState((previous) => addFamiliarXp(publishReset(previous), 800));
+    setState((previous) => addFamiliarXp(publishReset(previous), FAMILIAR_XP_PUBLISH));
     setModal(null);
     pushToast({ title: 'Saga publicada', desc: `Você ganhou ${gained} Lendas.`, icon: '/icons/crown.svg' });
     scheduleGolden();
@@ -561,7 +611,7 @@ export default function App() {
   const finishBoss = (current: BossEncounter, source?: GameState) => {
     const game = source ?? stateRef.current;
     const result = applyBossVictory(game, current);
-    setState(addFamiliarXp(addFestivalPoints(result.state, 50), 120));
+    setState(addFamiliarXp(addFestivalPoints(result.state, 50), FAMILIAR_XP_BOSS));
     resetBossClock();
     playSound('golden', game.soundOn);
     pushToast({
@@ -646,6 +696,34 @@ export default function App() {
       desc: `Baú: +${formatNumber(result.reward.gold)} ouro, +${formatNumber(result.reward.dice)} dados`
         + (result.reward.artificerDice > 0 ? ' e +1 Dado de Artífice!' : '.'),
       icon: '/icons/goblin.svg',
+    });
+  };
+
+  const startProject = (id: string) => {
+    const next = startResearch(stateRef.current, id);
+    if (!next) return;
+    playSound('upgrade', stateRef.current.soundOn);
+    setState(next);
+    const project = researchData.find((entry) => entry.id === id);
+    if (project) {
+      pushToast({
+        title: `Pesquisa iniciada: ${project.name}`,
+        desc: `Fica pronto em ${project.minutes} min, mesmo com a aba fechada.`,
+        icon: project.icon,
+      });
+    }
+  };
+
+  const popLarvaHandler = (index: number) => {
+    const current = stateRef.current;
+    const result = popLarvaAt(current, index);
+    if (!result) return;
+    playSound('golden', current.soundOn);
+    setState(result.state);
+    pushToast({
+      title: 'Larva estourada',
+      desc: `+${formatNumber(result.reward)} jogadores que ela tinha guardado.`,
+      icon: '/icons/larva.svg',
     });
   };
 
@@ -747,7 +825,7 @@ export default function App() {
     const result = tryHarvestPlot(stateRef.current, index);
     if (!result) return;
     playSound('upgrade', stateRef.current.soundOn);
-    setState(addFamiliarXp(addFestivalPoints(result.state, 10), 20));
+    setState(addFamiliarXp(addFestivalPoints(result.state, 10), FAMILIAR_XP_HARVEST));
     pushToast({ title: 'Trama colhida', desc: result.message, icon: '/icons/scroll.svg' });
     if (result.hybrid) {
       pushToast({
@@ -835,7 +913,12 @@ export default function App() {
       <ResourceBar state={state} onOpen={openModal} savedAt={savedAt} />
 
       <div className="layout">
-        <ClickerArea state={state} onClick={handleClick} onOpen={openModal} />
+        <ClickerArea
+          state={state}
+          onClick={handleClick}
+          onOpen={openModal}
+          onPopLarva={popLarvaHandler}
+        />
         <Shop
           state={state}
           buildings={buildingsData}
@@ -919,6 +1002,10 @@ export default function App() {
           onClear={clearGod}
           onClose={() => setModal(null)}
         />
+      ) : null}
+
+      {modal === 'research' ? (
+        <ResearchModal state={state} onStart={startProject} onClose={() => setModal(null)} />
       ) : null}
 
       {modal === 'prestige' ? (

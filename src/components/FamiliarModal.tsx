@@ -2,7 +2,12 @@ import { GameState } from '../types';
 import { familiarAurasData } from '../data/gameData';
 import {
   FAMILIAR_MAX_LEVEL,
+  FAMILIAR_XP_BOSS,
+  FAMILIAR_XP_CLICK,
+  FAMILIAR_XP_HARVEST,
   FAMILIAR_XP_PER_SECOND,
+  FAMILIAR_XP_PRESTIGE,
+  FAMILIAR_XP_PUBLISH,
   getFamiliarAura,
   getFamiliarBonus,
   getFamiliarLevel,
@@ -11,6 +16,9 @@ import {
 } from '../utils/game';
 import { formatNumber } from '../utils/format';
 import Modal from './Modal';
+
+/** XP em pt-BR, com vírgula e sem arrastar casas decimais em valores inteiros. */
+const xpLabel = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 interface Props {
   state: GameState;
@@ -110,12 +118,12 @@ export default function FamiliarModal({ state, onPickAura, onClose }: Props) {
       </div>
 
       <div className="familiar-sources">
-        <span className="familiar-source">Passivo +{FAMILIAR_XP_PER_SECOND}/s</span>
-        <span className="familiar-source">Clique +1</span>
-        <span className="familiar-source">Colheita +20</span>
-        <span className="familiar-source">Mesa ao Vivo +120</span>
-        <span className="familiar-source">Prestígio +400</span>
-        <span className="familiar-source">Publicação +800</span>
+        <span className="familiar-source">Passivo +{xpLabel(FAMILIAR_XP_PER_SECOND)}/s</span>
+        <span className="familiar-source">Clique +{xpLabel(FAMILIAR_XP_CLICK)}</span>
+        <span className="familiar-source">Colheita +{FAMILIAR_XP_HARVEST}</span>
+        <span className="familiar-source">Mesa ao Vivo +{FAMILIAR_XP_BOSS}</span>
+        <span className="familiar-source">Prestígio +{FAMILIAR_XP_PRESTIGE}</span>
+        <span className="familiar-source">Publicação +{FAMILIAR_XP_PUBLISH}</span>
       </div>
     </Modal>
   );

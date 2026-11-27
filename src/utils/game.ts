@@ -14,6 +14,7 @@ import {
   hybridRecipes,
   goldenEffects,
   prestigeUpgradesData,
+  researchData,
   studioData,
   synergyData,
   upgradesData,
@@ -31,8 +32,11 @@ import {
   GardenPlot,
   GodData,
   GoldenEffect,
+  Larva,
   Pest,
   Production,
+  ResearchData,
+  ResearchState,
   ResourceType,
   SeedData,
   StudioUpgradeData,
@@ -81,12 +85,23 @@ export const BOSS_FOCUS_STEP = 0.3;
 export const BOSS_PHASE_SHIELD = 0.25;
 /** Ritual do Mestre: dano em múltiplos do ataque básico. */
 export const BOSS_RITUAL_MULT = 6;
-/** XP do familiar: nível N começa em 25·(N−1)² de XP. */
-export const FAMILIAR_XP_PER_LEVEL = 25;
+/** XP do familiar: nível N começa em 60·(N−1)² de XP. */
+export const FAMILIAR_XP_PER_LEVEL = 60;
+/** Curva atual do save; saves com curva menor são reescalados uma vez no load. */
+export const FAMILIAR_CURVE_VERSION = 2;
 export const FAMILIAR_MAX_LEVEL = 30;
-export const FAMILIAR_XP_PER_SECOND = 0.4;
+export const FAMILIAR_XP_PER_SECOND = 0.25;
+export const FAMILIAR_XP_CLICK = 0.5;
+export const FAMILIAR_XP_HARVEST = 8;
+export const FAMILIAR_XP_BOSS = 60;
+export const FAMILIAR_XP_PRESTIGE = 200;
+export const FAMILIAR_XP_PUBLISH = 500;
 /** Pontos de festival que o simples ato de jogar rende por segundo. */
-export const FESTIVAL_POINTS_PER_SECOND = 0.4;
+export const FESTIVAL_POINTS_PER_SECOND = 0.3;
+/** Brinde: 2 minutos de produção de dados, com piso e teto para não virar 300 dados soltos. */
+export const FESTIVAL_BRINDE_DICE_SECONDS = 120;
+export const FESTIVAL_BRINDE_DICE_MIN = 15;
+export const FESTIVAL_BRINDE_DICE_MAX = 120;
 /** Assentos fixos do Panteão. */
 export const PANTHEON_SLOTS = 2;
 export const BOSS_MIN_PLAYERS = 5000;
@@ -109,6 +124,18 @@ export const PEST_MIN_PLAYERS = 1000;
 export const PEST_MAX_REWARD_MINUTES = 10;
 /** Chance de o baú do goblin trazer um Dado de Artífice. */
 export const PEST_ARTIFICER_CHANCE = 0.15;
+/** Bênção que abre o Centro de Pesquisa. */
+export const RESEARCH_CENTER_ID = 'researchCenter';
+/** Projeto que liberta a Taverna Faminta. */
+export const RESEARCH_HUNGER_ID = 'umaMente';
+/** Larvas da Taverna Faminta: até 8, cada uma suga 4% dos jogadores (multiplicativo). */
+export const LARVA_MAX = 8;
+export const LARVA_DRAIN = 0.04;
+/** Estourar uma larva devolve o que ela guardou com 10% de juros. */
+export const LARVA_PAYOUT = 1.1;
+export const LARVA_FIRST_DELAY = 20000;
+export const LARVA_SPAWN_MIN = 60000;
+export const LARVA_SPAWN_MAX = 120000;
 
 export const RESOURCES: { id: ResourceType; label: string; short: string; icon: string }[] = [
   { id: 'players', label: 'Jogadores', short: 'Jogadores', icon: '/icons/players.svg' },
@@ -168,9 +195,12 @@ export function createInitialState(): GameState {
     diceSet: ['d4'],
     equippedDie: 'd4',
     studioLevels: {},
-    familiar: { xp: 0, aura: null },
+    familiar: { xp: 0, aura: null, curve: FAMILIAR_CURVE_VERSION },
     festival: { month: currentMonthKey(), points: 0, claimed: [] },
     pantheon: [null, null],
+    research: { active: null, startedAt: null, done: [] },
+    larvae: [],
+    larvaePopped: 0,
     soundOn: true,
   };
 }
@@ -255,7 +285,7 @@ export function getProdMultiplier(state: GameState): number {
 /* Familiar, festivais e Panteão                                       */
 /* ------------------------------------------------------------------ */
 
-/** Familiar level: 1 at 0 XP, one more level every 25·(N−1)² XP. */
+/** Familiar level: 1 at 0 XP, one more level every 60·(N−1)² XP. */
 export function getFamiliarLevel(xp: number): number {
   const safe = Math.max(0, Number.isFinite(xp) ? xp : 0);
   return Math.min(FAMILIAR_MAX_LEVEL, 1 + Math.floor(Math.sqrt(safe / FAMILIAR_XP_PER_LEVEL)));
@@ -417,10 +447,15 @@ export function claimFestivalTier(
   };
 
   if (tier.id === 'brinde') {
-    const players = Math.max(getProduction(state).players * 480, 5000);
+    const production = getProduction(state);
+    const players = Math.max(production.players * 480, 5000);
+    const dice = Math.round(Math.min(
+      FESTIVAL_BRINDE_DICE_MAX,
+      Math.max(FESTIVAL_BRINDE_DICE_MIN, production.dice * FESTIVAL_BRINDE_DICE_SECONDS),
+    ));
     addResource(next, 'players', players);
-    addResource(next, 'dice', 300);
-    return { state: applyAchievements(next), message: `Brinde: ${formatNumber(players)} jogadores e 300 dados.` };
+    addResource(next, 'dice', dice);
+    return { state: applyAchievements(next), message: `Brinde: ${formatNumber(players)} jogadores e ${formatNumber(dice)} dados.` };
   }
   if (tier.id === 'banquete') {
     const boosted = applyBoost(next, {
@@ -499,6 +534,7 @@ export function getProduction(state: GameState): Production {
   }
   total.players *= getEditoraPlayersBonus(state);
   total.players *= getPestPenalty(state);
+  total.players *= 1 - getLarvaDrain(state);
   total.gold *= getEditoraGoldBonus(state);
   total.dice *= getEditoraDiceBonus(state);
   total.inspiration *= getStudioInspiration(state) * getGardenIdeasPenalty(state);
@@ -694,6 +730,12 @@ export function prestigeReset(state: GameState): GameState {
     familiar: { ...state.familiar },
     festival: { month: state.festival.month, points: state.festival.points, claimed: [...state.festival.claimed] },
     pantheon: [...state.pantheon],
+    research: {
+      active: state.research.active,
+      startedAt: state.research.startedAt,
+      done: [...state.research.done],
+    },
+    larvaePopped: state.larvaePopped,
     goldenDiceCollected: state.goldenDiceCollected,
     diceRolls: state.diceRolls,
     plotsHarvested: state.plotsHarvested,
@@ -756,6 +798,12 @@ export function publishReset(state: GameState): GameState {
     familiar: { ...state.familiar },
     festival: { month: state.festival.month, points: state.festival.points, claimed: [...state.festival.claimed] },
     pantheon: [...state.pantheon],
+    research: {
+      active: state.research.active,
+      startedAt: state.research.startedAt,
+      done: [...state.research.done],
+    },
+    larvaePopped: state.larvaePopped,
     hybridSeeds: [...state.hybridSeeds],
     goldenDiceCollected: state.goldenDiceCollected,
     diceRolls: state.diceRolls,
@@ -1317,12 +1365,21 @@ function gardenRecord(value: unknown): (GardenPlot | null)[] {
  * Turns any parsed save (current, legacy or hand-edited) into a complete,
  * crash-free state. Returns null when the payload is not a save at all.
  */
-function normalizeFamiliar(raw: unknown): { xp: number; aura: string | null } {
-  const parsed = (raw ?? {}) as { xp?: unknown; aura?: unknown };
+/** Curva antiga: 25·(N−1)². O XP é reescalado uma vez para o nível de quem já jogava não cair. */
+const LEGACY_FAMILIAR_XP_PER_LEVEL = 25;
+
+function normalizeFamiliar(raw: unknown): { xp: number; aura: string | null; curve: number } {
+  const parsed = (raw ?? {}) as { xp?: unknown; aura?: unknown; curve?: unknown };
   const aura = typeof parsed.aura === 'string' && familiarAurasData.some((entry) => entry.id === parsed.aura)
     ? parsed.aura
     : null;
-  return { xp: Math.max(0, finite(parsed.xp)), aura };
+  const legacy = finite(parsed.curve, 0) < FAMILIAR_CURVE_VERSION;
+  const factor = legacy ? FAMILIAR_XP_PER_LEVEL / LEGACY_FAMILIAR_XP_PER_LEVEL : 1;
+  return {
+    xp: Math.max(0, finite(parsed.xp)) * factor,
+    aura,
+    curve: FAMILIAR_CURVE_VERSION,
+  };
 }
 
 function normalizeFestival(raw: unknown): { month: string; points: number; claimed: string[] } {
@@ -1334,6 +1391,35 @@ function normalizeFestival(raw: unknown): { month: string; points: number; claim
     points: Math.max(0, finite(parsed.points)),
     claimed: stringArray(parsed.claimed).filter((id) => festivalTiersData.some((tier) => tier.id === id)),
   };
+}
+
+function normalizeResearch(raw: unknown): ResearchState {
+  const parsed = (raw ?? {}) as { active?: unknown; startedAt?: unknown; done?: unknown };
+  const done = stringArray(parsed.done).filter((id) => researchData.some((project) => project.id === id));
+  const active = typeof parsed.active === 'string'
+    && researchData.some((project) => project.id === parsed.active)
+    && !done.includes(parsed.active)
+    ? parsed.active
+    : null;
+  return {
+    active,
+    startedAt: active ? finite(parsed.startedAt, Date.now()) : null,
+    done,
+  };
+}
+
+function normalizeLarvae(raw: unknown): Larva[] {
+  if (!Array.isArray(raw)) return [];
+  const larvae: Larva[] = [];
+  for (const entry of raw.slice(0, LARVA_MAX)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as { spawnedAt?: unknown; eaten?: unknown };
+    larvae.push({
+      spawnedAt: finite(record.spawnedAt, Date.now()),
+      eaten: Math.max(0, finite(record.eaten)),
+    });
+  }
+  return larvae;
 }
 
 function normalizePantheon(raw: unknown): (string | null)[] {
@@ -1359,6 +1445,7 @@ export function normalizeSave(raw: unknown): GameState | null {
   const equippedDie = typeof parsed.equippedDie === 'string' && diceSet.includes(parsed.equippedDie)
     ? parsed.equippedDie
     : 'd4';
+  const research = normalizeResearch(parsed.research);
   const state: GameState = {
     ...createInitialState(),
     players: finite(parsed.players), playersEarned: finite(parsed.playersEarned),
@@ -1402,6 +1489,9 @@ export function normalizeSave(raw: unknown): GameState | null {
     familiar: normalizeFamiliar(parsed.familiar),
     festival: normalizeFestival(parsed.festival),
     pantheon: normalizePantheon(parsed.pantheon),
+    research,
+    larvae: research.done.includes(RESEARCH_HUNGER_ID) ? normalizeLarvae(parsed.larvae) : [],
+    larvaePopped: Math.max(0, Math.floor(finite(parsed.larvaePopped))),
     soundOn: parsed.soundOn !== false,
   };
 
@@ -1421,7 +1511,8 @@ function computeOffline(state: GameState, lastSeen: number): OfflineReport | nul
   const cap = hasBlessing(state, 'deepDreams') ? 72 : hasMaster ? 24 : 8;
   const efficiency = hasBlessing(state, 'dreamTavern') ? 1.5 : hasMaster ? 1 : 0.5;
   const seconds = Math.min(elapsed, cap * 3600);
-  const production = getProduction(state);
+  // Larvas não crescem offline: o ganho offline ignora o dreno delas.
+  const production = getProduction(state.larvae.length > 0 ? { ...state, larvae: [] } : state);
   const gains = createEmptyProduction();
   let anything = false;
 
@@ -1838,5 +1929,134 @@ export function expelPest(
   };
   addResource(next, 'gold', reward.gold);
   addResource(next, 'dice', reward.dice);
+  return { state: applyAchievements(next), reward };
+}
+
+/* ------------------------------------------------------------------ */
+/* Centro de Pesquisa e a Taverna Faminta                              */
+/* ------------------------------------------------------------------ */
+
+/** A bênção do Centro de Pesquisa foi comprada nesta saga? */
+export function hasResearchCenter(state: GameState): boolean {
+  return state.prestigeUpgradesBought.includes(RESEARCH_CENTER_ID);
+}
+
+/** O painel fica visível para sempre depois da compra (ou de qualquer progresso). */
+export function isResearchUnlocked(state: GameState): boolean {
+  return hasResearchCenter(state)
+    || state.research.done.length > 0
+    || state.research.active !== null;
+}
+
+/** Próximo projeto da fila, ou null quando os cinco estão prontos. */
+export function getNextResearch(state: GameState): ResearchData | null {
+  return researchData.find((project) => !state.research.done.includes(project.id)) ?? null;
+}
+
+/** Projeto ativo que já passou do tempo e só espera o tick do app. */
+export function getReadyResearch(state: GameState, now = Date.now()): ResearchData | null {
+  if (!state.research.active || state.research.startedAt === null) return null;
+  const project = researchData.find((entry) => entry.id === state.research.active);
+  if (!project) return null;
+  return now - state.research.startedAt >= project.minutes * 60000 ? project : null;
+}
+
+/** Estado do projeto ativo e do próximo, para o painel e o chip. */
+export function getResearchStatus(state: GameState, now = Date.now()): {
+  active: ResearchData | null;
+  next: ResearchData | null;
+  remaining: number;
+  progress: number;
+} {
+  const active = researchData.find((entry) => entry.id === state.research.active) ?? null;
+  const total = (active?.minutes ?? 0) * 60000;
+  const elapsed = active && state.research.startedAt !== null
+    ? Math.max(0, now - state.research.startedAt)
+    : 0;
+  return {
+    active,
+    next: getNextResearch(state),
+    remaining: active ? Math.max(0, total - elapsed) : 0,
+    progress: active && total > 0 ? Math.min(100, (elapsed / total) * 100) : 0,
+  };
+}
+
+/** Starts the next project of the chain, paying its resource cost. */
+export function startResearch(state: GameState, id: string, now = Date.now()): GameState | null {
+  if (!hasResearchCenter(state) || state.research.active) return null;
+  const project = researchData.find((entry) => entry.id === id);
+  if (!project || state.research.done.includes(id) || getNextResearch(state)?.id !== id) return null;
+  if (state[project.cost.resource] < project.cost.amount) return null;
+
+  const next: GameState = {
+    ...state,
+    research: { ...state.research, active: id, startedAt: now },
+  };
+  next[project.cost.resource] = state[project.cost.resource] - project.cost.amount;
+  return applyAchievements(next);
+}
+
+/** Marks the active project as finished; called by the app timer. */
+export function finishResearch(state: GameState, id: string): GameState {
+  if (state.research.active !== id) return state;
+  return {
+    ...state,
+    research: {
+      active: null,
+      startedAt: null,
+      done: state.research.done.includes(id) ? state.research.done : [...state.research.done, id],
+    },
+  };
+}
+
+/** Uma Só Mente done: a taverna está faminta e as larvas podem aparecer. */
+export function isTavernHungry(state: GameState): boolean {
+  return state.research.done.includes(RESEARCH_HUNGER_ID);
+}
+
+/** Fração dos jogadores sugada pelas larvas, multiplicativa como no Grandmapocalypse. */
+export function getLarvaDrain(state: GameState): number {
+  const count = state.larvae?.length ?? 0;
+  return count === 0 ? 0 : 1 - (1 - LARVA_DRAIN) ** count;
+}
+
+/** Total de jogadores guardado pelas larvas agora. */
+export function getLarvaStored(state: GameState): number {
+  return state.larvae.reduce((total, larva) => total + larva.eaten, 0);
+}
+
+export function nextLarvaDelay(random: () => number = Math.random): number {
+  return LARVA_SPAWN_MIN + random() * (LARVA_SPAWN_MAX - LARVA_SPAWN_MIN);
+}
+
+/** Adds one larva while the tavern is hungry and there is room. */
+export function spawnLarva(state: GameState, now = Date.now()): GameState | null {
+  if (!isTavernHungry(state) || state.larvae.length >= LARVA_MAX) return null;
+  return { ...state, larvae: [...state.larvae, { spawnedAt: now, eaten: 0 }] };
+}
+
+/** Every tick, splits the drained players among the attached larvae. */
+export function feedLarvae(state: GameState, netPlayers: number, dt: number): Larva[] {
+  const count = state.larvae.length;
+  if (count === 0) return state.larvae;
+  const drain = getLarvaDrain(state);
+  if (drain <= 0) return state.larvae;
+  const gross = netPlayers / (1 - drain);
+  const share = (gross * drain * dt) / count;
+  return state.larvae.map((larva) => ({ ...larva, eaten: larva.eaten + share }));
+}
+
+/** Pops one larva and pays everything it stored, with 10% interest. */
+export function popLarva(state: GameState, index: number): { state: GameState; reward: number } | null {
+  const larva = state.larvae[index];
+  if (!larva) return null;
+
+  const reward = larva.eaten * LARVA_PAYOUT;
+  const next: GameState = {
+    ...state,
+    larvae: state.larvae.filter((_, position) => position !== index),
+    larvaePopped: state.larvaePopped + 1,
+  };
+  addResource(next, 'players', reward);
   return { state: applyAchievements(next), reward };
 }

@@ -2279,3 +2279,198 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 .muted { color: var(--text-dim); font-size: 0.72rem; }
 .locked-hint { font-size: 0.7rem; color: var(--text-dim); }
 .boss-log-line { display: block; }
+
+/* ---------- Pesquisa e a Taverna Faminta ---------- */
+.larva-den {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(231, 111, 81, 0.42);
+  border-radius: 12px;
+  background: radial-gradient(circle at 28% 0%, rgba(231, 111, 81, 0.16), transparent 62%), #211410;
+}
+
+.larva-den.empty { border-style: dashed; opacity: 0.85; }
+
+.larva-den-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.larva-den-icon {
+  width: 20px;
+  height: 20px;
+  filter: invert(0.85) sepia(0.55) saturate(2.6) hue-rotate(315deg);
+}
+
+.larva-den-title {
+  font-family: 'Cinzel', serif;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: #f0b8a8;
+}
+
+.larva-den-drain {
+  margin-left: auto;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.larva-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.larva {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 48px;
+  padding: 4px 2px 3px;
+  border: 1px solid #7c3a2c;
+  border-radius: 10px;
+  background: radial-gradient(circle at 45% 22%, #43211a, #24110c);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.larva:hover { transform: translateY(-2px) scale(1.04); border-color: var(--danger); }
+.larva:active { transform: scale(0.94); }
+
+.larva img {
+  width: 26px;
+  height: 26px;
+  filter: invert(0.85) sepia(0.55) saturate(2.6) hue-rotate(315deg);
+}
+
+.larva-eaten {
+  font-size: 0.54rem;
+  font-weight: 700;
+  color: #f0b8a8;
+  line-height: 1.1;
+}
+
+.larva-hint {
+  flex: 1;
+  min-width: 120px;
+  font-size: 0.64rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.research-locked {
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid rgba(231, 111, 81, 0.5);
+  border-radius: 10px;
+  background: rgba(231, 111, 81, 0.1);
+  color: #f0b8a8;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.research-chain { display: flex; flex-direction: column; gap: 8px; }
+
+.research-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: #241810;
+}
+
+.research-step.done { opacity: 0.72; }
+.research-step.next { border-color: var(--border-color); }
+.research-step.active {
+  border-color: rgba(233, 196, 106, 0.6);
+  background: #2c1d12;
+}
+
+.research-step-index {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.research-step.done .research-step-index { color: var(--success); }
+
+.research-step-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  filter: invert(0.82) sepia(0.45) saturate(1.8) hue-rotate(-10deg);
+}
+
+.research-step-text { flex: 1; min-width: 0; }
+.research-step-text h4 { font-size: 0.86rem; }
+.research-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+.research-cost { display: inline-flex; align-items: center; gap: 5px; }
+.research-cost .game-icon { width: 13px; height: 13px; }
+.research-time { color: var(--gold); }
+.research-bar { margin: 6px 0 3px; }
+.research-step-status { font-size: 0.66rem; color: var(--gold); }
+.research-step-action { flex: none; }
+
+.research-done-tag,
+.research-locked-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.research-done-tag { color: var(--success); }
+.research-locked-tag { color: var(--text-dim); }
+
+.research-larvae {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid rgba(231, 111, 81, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2f1a14, #22110d);
+}
+
+.research-larvae-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.research-larvae-head img {
+  width: 24px;
+  height: 24px;
+  filter: invert(0.85) sepia(0.55) saturate(2.6) hue-rotate(315deg);
+}
+
+.research-larvae-head h3 { font-size: 0.95rem; color: #f0b8a8; }
+.research-larvae-count { margin-left: auto; font-size: 0.66rem; color: var(--text-dim); }
+.research-larvae-stored { margin: 6px 0; font-size: 0.76rem; }
+.research-hint { margin-top: 12px; font-size: 0.7rem; line-height: 1.45; color: var(--text-dim); }
+
+@media (max-width: 560px) {
+  .research-step { flex-wrap: wrap; }
+  .research-step-action { width: 100%; }
+  .research-step-action .btn { width: 100%; }
+}

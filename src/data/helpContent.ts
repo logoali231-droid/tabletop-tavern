@@ -217,8 +217,8 @@ export const helpSections: HelpSection[] = [
     title: 'Familiar: XP e auras',
     icon: '/icons/lute.svg',
     items: [
-      { label: 'XP sempre', text: 'Pip ganha 0,4 XP por segundo com o jogo aberto, +1 por clique, +20 por trama colhida, +120 por Mesa ao Vivo vencida, +400 por campanha e +800 por publicação. O XP nunca é perdido em resets.' },
-      { label: 'Nível', text: 'O nível sobe a cada 25·(N−1)² de XP, até o nível 30. Não há custo nem botão: o familiar cresce sozinho conforme você joga.' },
+      { label: 'XP sempre', text: 'Pip ganha 0,25 XP por segundo com o jogo aberto, +0,5 por clique, +8 por trama colhida, +60 por Mesa ao Vivo vencida, +200 por campanha e +500 por publicação. O XP nunca é perdido em resets.' },
+      { label: 'Nível', text: 'O nível sobe a cada 60·(N−1)² de XP, até o nível 30. Não há custo nem botão: o familiar cresce sozinho conforme você joga — e saves antigos são reescalados para manter o nível que já tinham.' },
       { label: 'Auras', text: 'São quatro e só uma fica ativa. Aura de Ideias (nível 4, inspiração), Aura de Fortuna (nível 8, ouro), Aura de Fama (nível 14, jogadores) e Aura do Destino (nível 20, Destino passivo). Trocar é de graça.' },
       { label: 'Escala', text: 'Cada aura começa em +15% a +30% e ganha mais 1% a 3% por nível acima do desbloqueio. O painel mostra o bônus exato antes de você escolher.' },
     ],
@@ -229,8 +229,8 @@ export const helpSections: HelpSection[] = [
     icon: '/icons/crown.svg',
     items: [
       { label: 'Um por mês', text: 'O festival segue o calendário de verdade: janeiro dá +25% jogadores, agosto dobra os cliques, dezembro dá +30% ouro e +15% jogadores, e assim por diante. A troca acontece sozinha no dia 1º.' },
-      { label: 'Pontos', text: 'Você ganha 0,4 ponto por segundo jogando, +1 por clique, +10 por colheita, +20 por Dado Dourado e +50 por Mesa ao Vivo vencida.' },
-      { label: 'Três metas', text: 'Brinde (250 pontos), Banquete (700) e Coroa (1600). Cada meta é resgatada uma vez por mês e paga recursos, bênção, Destino e até um Dado de Artífice.' },
+      { label: 'Pontos', text: 'Você ganha 0,3 ponto por segundo jogando, +1 por clique, +10 por colheita, +20 por Dado Dourado e +50 por Mesa ao Vivo vencida.' },
+      { label: 'Três metas', text: 'Brinde (300 pontos), Banquete (800) e Coroa (1800). Cada meta é resgatada uma vez por mês e paga recursos, bênção, Destino e até um Dado de Artífice.' },
       { label: 'Zera no mês novo', text: 'Pontos e metas resgatadas viram no dia 1º; os prêmios já recebidos ficam com você. O painel mostra o próximo festival.' },
     ],
   },
@@ -240,9 +240,22 @@ export const helpSections: HelpSection[] = [
     icon: '/icons/fate.svg',
     items: [
       { label: 'Dois assentos', text: 'Sete deuses, dois assentos. Todos os deuses são desbloqueados com Destino total histórico: Fortuna com 1, Chronos com 5, Mnemosine com 10, Tique com 20, Nix com 35, Ares com 50 e Dionísio com 70.' },
-      { label: 'Buff e debuff', text: 'Todo deus dá um bônus forte e corta outro recurso. Fortuna dá +50% ouro e −20% inspiração; Ares dá +70% jogadores e deixa os cliques em x0,6. Não existe deus sem preço.' },
+      { label: 'Buff e debuff', text: 'Todo deus dá um bônus forte e corta outro recurso. Fortuna dá +50% ouro e −30% inspiração; Ares dá +70% jogadores, −30% inspiração e deixa os cliques em x0,6. Não existe deus sem preço.' },
       { label: 'Combinação', text: 'Os dois assentos multiplicam entre si. Dois deuses de ouro somam bônus, mas também somam os cortes; o painel mostra o efeito combinado antes de confirmar.' },
       { label: 'Permanente', text: 'Os deuses sentados sobrevivem a campanhas, publicações e importação de save. Trocar é de graça e não custa Destino.' },
+    ],
+  },
+  {
+    id: 'pesquisa',
+    title: 'Centro de Pesquisa e a Taverna Faminta',
+    icon: '/icons/scroll.svg',
+    items: [
+      { label: 'Desbloqueio', text: 'O Centro de Pesquisa é a última bênção da árvore de prestígio: custa 10 Destino e exige 1 campanha concluída, 7 tipos de construções diferentes e 1 Taverna. Comprado, o chip "Pesquisa" aparece ao lado da mesa.' },
+      { label: 'Cinco projetos', text: 'Lúpulo Especial (150 inspiração, 4 min), Cevada do Submundo (5.000 ouro, 4 min), Tábuas Rituais (800 dados, 5 min), Fornos do Submundo (1.500 inspiração, 5 min) e Uma Só Mente (50.000 ouro, 6 min). Cada um precisa terminar antes do próximo, e o custo é pago ao iniciar.' },
+      { label: 'Tempo real', text: 'O relógio da pesquisa corre com a aba aberta ou fechada; ao voltar, o projeto pode já estar concluído. A linha inteira e o Centro sobrevivem a campanhas e publicações.' },
+      { label: 'A Taverna Faminta', text: 'Uma Só Mente liberta até 8 larvas, que grudam na taverna a cada 1–2 minutos. Cada larva suga 4% dos jogadores de forma multiplicativa (8 larvas = −28%) e guarda tudo o que come.' },
+      { label: 'Estourar', text: 'Clique numa larva para recebê-la de volta com 10% de juros: uma larva que guardou 1.000 jogadores devolve 1.100. Estourar cedo libera a produção; deixar crescer rende mais. O contador de larvas estouradas é permanente.' },
+      { label: 'Offline e resets', text: 'As larvas não crescem com a aba fechada e o ganho offline ignora o dreno delas. Uma nova campanha ou publicação limpa as larvas (a pesquisa e as bênçãos ficam).' },
     ],
   },
   {

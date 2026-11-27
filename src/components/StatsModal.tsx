@@ -50,6 +50,7 @@ export default function StatsModal({ state, onClose }: Props) {
           <Row label="Dados de Artífice" value={formatNumber(state.artificerDice)} />
           <Row label="Níveis de maestria" value={formatNumber(getTotalMasteryLevels(state))} />
           <Row label="Goblins expulsos" value={formatNumber(state.pestsExpelled)} />
+          <Row label="Larvas estouradas" value={formatNumber(state.larvaePopped)} />
         </section>
 
         <section className="stat-section">
