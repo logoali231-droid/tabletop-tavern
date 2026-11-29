@@ -1,6 +1,15 @@
 import { GameState } from '../types';
 import { prestigeUpgradesData } from '../data/gameData';
-import { getFateGain, getLegendProdBonus, getNextFatePlayers } from '../utils/game';
+import {
+  CAMPAIGN_RULES,
+  RULE_BONUS_CAP,
+  getCampaignRule,
+  getFateGain,
+  getLegendProdBonus,
+  getNextFatePlayers,
+  getRuleFateBonus,
+  getRuleProdBonus,
+} from '../utils/game';
 import { formatNumber } from '../utils/format';
 import Modal from './Modal';
 
@@ -9,6 +18,7 @@ interface Props {
   onBuyPrestige: (id: string, cost: number) => void;
   onPrestige: () => void;
   onOpenPublish: () => void;
+  onChooseRule: (ruleId: string | null) => void;
   onClose: () => void;
 }
 
@@ -17,11 +27,21 @@ interface Group {
   blessings: typeof prestigeUpgradesData;
 }
 
-export default function PrestigeTree({ state, onBuyPrestige, onPrestige, onOpenPublish, onClose }: Props) {
+export default function PrestigeTree({
+  state,
+  onBuyPrestige,
+  onPrestige,
+  onOpenPublish,
+  onChooseRule,
+  onClose,
+}: Props) {
   const gain = getFateGain(state);
   const canPrestige = gain >= 1;
   const missingForNext = Math.max(0, getNextFatePlayers(state) - state.playersEarned);
   const legendBonus = Math.round((getLegendProdBonus(state) - 1) * 100);
+  const ruleProd = Math.round((getRuleProdBonus(state) - 1) * 100);
+  const ruleFate = Math.round((getRuleFateBonus(state) - 1) * 100);
+  const activeRule = getCampaignRule(state.activeRule);
   const bought = state.prestigeUpgradesBought.length;
 
   const groups: Group[] = [];
@@ -83,6 +103,73 @@ export default function PrestigeTree({ state, onBuyPrestige, onPrestige, onOpenP
           </button>
         </div>
       </div>
+
+      <section className="prestige-group">
+        <h3 className="prestige-heading">Campanha com regra</h3>
+        <p className="blessing-desc">
+          Uma restrição voluntária para a próxima campanha, paga com bônus permanente a cada
+          conclusão. Hoje: {activeRule ? <strong>{activeRule.name}</strong> : 'campanha livre'}
+          {ruleProd > 0 || ruleFate > 0
+            ? ` · bônus acumulado +${ruleProd}% produção${ruleFate > 0 ? ` e +${ruleFate}% Destino` : ''}.`
+            : '.'}
+        </p>
+        <div className="prestige-grid">
+          <div className={`blessing${state.pendingRule === null ? ' bought' : ''}`}>
+            <div className="blessing-head">
+              <img src="/icons/lute.svg" alt="" className="blessing-icon" />
+              <h4>Campanha livre</h4>
+            </div>
+            <p className="blessing-desc">Sem restrições e sem bônus extra. É o padrão.</p>
+            <div className="blessing-foot">
+              <span className="blessing-cost">
+                {state.activeRule === null ? 'Nesta campanha' : 'Próxima'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={state.pendingRule === null}
+                onClick={() => onChooseRule(null)}
+              >
+                {state.pendingRule === null ? 'Escolhida' : 'Escolher'}
+              </button>
+            </div>
+          </div>
+          {CAMPAIGN_RULES.map((rule) => {
+            const completions = Math.min(RULE_BONUS_CAP, state.ruleCampaigns[rule.id] ?? 0);
+            const pending = state.pendingRule === rule.id;
+            return (
+              <div key={rule.id} className={`blessing${pending ? ' bought' : ''}`}>
+                <div className="blessing-head">
+                  <img src={rule.icon} alt="" className="blessing-icon" />
+                  <h4>{rule.name}</h4>
+                </div>
+                <p className="blessing-desc">{rule.desc}</p>
+                <p className="blessing-req">
+                  {rule.restriction} · +{Math.round(rule.prodBonus * 100)}% produção
+                  {rule.fateBonus > 0 ? ` e +${Math.round(rule.fateBonus * 100)}% Destino` : ''} por campanha
+                </p>
+                <div className="blessing-foot">
+                  <span className="blessing-cost">
+                    {completions}/{RULE_BONUS_CAP} concluídas
+                    {state.activeRule === rule.id ? ' · atual' : pending ? ' · próxima' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={pending}
+                    onClick={() => onChooseRule(rule.id)}
+                  >
+                    {pending ? 'Escolhida' : 'Escolher'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="blessing-desc">
+          A escolha vale a partir do próximo reset; o bônus é pago quando a campanha termina com a regra.
+        </p>
+      </section>
 
       {groups.map((group) => (
         <section className="prestige-group" key={group.name}>

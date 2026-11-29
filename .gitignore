@@ -146,3 +146,6 @@ release/
 *.sqlite3
 *.db
 /freebuff-sites-build/
+
+# bundles temporários gerados por `npm test`
+.tavern-tests/

@@ -23,6 +23,9 @@ import {
   BossEncounter,
   Boost,
   BuildingData,
+  CampaignRuleData,
+  DailyObjectiveId,
+  DailyState,
   FamiliarAuraData,
   FestivalData,
   FestivalTierData,
@@ -36,7 +39,6 @@ import {
   Pest,
   Production,
   ResearchData,
-  ResearchState,
   ResourceType,
   SeedData,
   StudioUpgradeData,
@@ -44,8 +46,10 @@ import {
 } from '../types';
 import { formatNumber } from './format';
 
-export const SAVE_KEY = 'tabletop-tavern-save-v2';
-export const LEGACY_SAVE_KEY = 'tabletopTavernSaveReact';
+/** Cópia do save com que a sessão começou: rede de segurança se o principal quebrar. */
+/** Versão do formato do save; sobe quando o payload muda de forma. */
+/** Maior salto de tempo aplicado de uma vez (aba congelada, máquina dormindo). */
+export const MAX_CATCHUP_SECONDS = 12 * 3600;
 export const COST_GROWTH = 1.15;
 export const ACHIEVEMENT_BONUS = 0.02;
 export const SELL_REFUND = 0.5;
@@ -62,6 +66,7 @@ export const CAMPAIGNS_PER_LEGEND = 5;
 /** Cada Lenda vale +5% de produção e +5% de Destino, para sempre. */
 export const LEGEND_PROD_BONUS = 0.05;
 export const LEGEND_FATE_BONUS = 0.05;
+/** Marco do Conselheiro: 5M de jogadores na campanha ou a primeira campanha concluída. */
 /** Pontos da Editora que cada publicação de saga rende. */
 export const PUBLICATIONS_PER_PUBLISH = 3;
 /**
@@ -137,6 +142,80 @@ export const LARVA_FIRST_DELAY = 20000;
 export const LARVA_SPAWN_MIN = 60000;
 export const LARVA_SPAWN_MAX = 120000;
 
+/* ------------------------------------------------------------------ */
+/* fim de jogo: Contramestre, campanhas com regra e crônicas           */
+/* ------------------------------------------------------------------ */
+
+/** Contramestre age neste intervalo, em segundos. */
+export const FOREMAN_INTERVAL_SECONDS = 15;
+/** Dado só é rolado quando o custo não passa desta fração do saldo. */
+export const FOREMAN_DICE_RESERVE = 10;
+/** Ausência mínima para o Contramestre resolver uma Mesa ao Vivo sozinho. */
+export const FOREMAN_OFFLINE_BOSS_MINUTES = 30;
+export const FOREMAN_OFFLINE_BOSS_CAP = 3;
+/** Cada regra conta no máximo este número de campanhas para o bônus. */
+export const RULE_BONUS_CAP = 10;
+export const CHRONICLE_MAX = 60;
+
+/** Níveis do Contramestre, pagos em Lendas (que deixam de dar o bônus de +5%). */
+export const FOREMAN_LEVELS: { level: number; cost: number; name: string; desc: string }[] = [
+  {
+    level: 1,
+    cost: 1,
+    name: 'Contramestre I',
+    desc: 'Compra sozinho as melhorias que já cabem no seu saldo.',
+  },
+  {
+    level: 2,
+    cost: 3,
+    name: 'Contramestre II',
+    desc: 'Também compra a construção de melhor retorno por custo.',
+  },
+  {
+    level: 3,
+    cost: 6,
+    name: 'Contramestre III',
+    desc: 'Também cuida do Grimório: colhe tramas maduras e planta a melhor semente que cabe.',
+  },
+  {
+    level: 4,
+    cost: 10,
+    name: 'Contramestre IV',
+    desc: 'Também rola dados com folga no saldo e resolve até 3 Mesas ao Vivo por ausência longa.',
+  },
+];
+
+/** Regras opcionais de campanha: cada conclusão vale um bônus permanente. */
+export const CAMPAIGN_RULES: CampaignRuleData[] = [
+  {
+    id: 'noClicks',
+    name: 'Mãos Atadas',
+    icon: '/icons/shield.svg',
+    desc: 'A taverna vive sem a sua mão: cliques não rendem nada durante a campanha.',
+    restriction: 'Cliques valem 0',
+    prodBonus: 0.25,
+    fateBonus: 0.05,
+  },
+  {
+    id: 'fiveBuildings',
+    name: 'Mesa Enxuta',
+    icon: '/icons/tavern.svg',
+    desc: 'Só cinco tipos de construção podem existir ao mesmo tempo na campanha.',
+    restriction: 'Até 5 tipos de construção',
+    prodBonus: 0.4,
+    fateBonus: 0,
+  },
+  {
+    id: 'noBlessings',
+    name: 'Fé Nua',
+    icon: '/icons/fate.svg',
+    desc: 'Nenhuma bênção nova pode ser comprada enquanto a campanha durar.',
+    restriction: 'Sem comprar bênçãos',
+    prodBonus: 0.15,
+    fateBonus: 0.2,
+  },
+];
+
 export const RESOURCES: { id: ResourceType; label: string; short: string; icon: string }[] = [
   { id: 'players', label: 'Jogadores', short: 'Jogadores', icon: '/icons/players.svg' },
   { id: 'gold', label: 'Ouro', short: 'Ouro', icon: '/icons/gold.svg' },
@@ -184,6 +263,7 @@ export function createInitialState(): GameState {
     artificerDice: 0, artificerEarned: 0, masteryLevels: {},
     pest: null, pestsExpelled: 0,
     achievements: [],
+    advisorUnlocked: false,
     goldenDiceCollected: 0,
     diceRolls: 0,
     playTime: 0,
@@ -202,6 +282,13 @@ export function createInitialState(): GameState {
     larvae: [],
     larvaePopped: 0,
     soundOn: true,
+    foreman: 0,
+    activeRule: null,
+    pendingRule: null,
+    ruleCampaigns: {},
+    chronicle: [],
+    daily: { date: dailyKey(), clicks: 0, bosses: 0, harvests: 0, startedAt: null, bestMs: null, claimed: false },
+    dailyBestMs: null,
   };
 }
 
@@ -488,12 +575,12 @@ export function getFestivalTierStatus(
   }));
 }
 
-export function getClickMultiplier(state: GameState): number {
+export function getClickMultiplier(state: GameState, withTemporaryBoosts = true): number {
   return state.clickMultiplier
     * state.globalMultiplier
     * getCampaignBonus(state)
     * getFameBonus(state)
-    * getBoostClick(state)
+    * (withTemporaryBoosts ? getBoostClick(state) : 1)
     * getPantheonBonus(state).clickMult
     * (getFestival().clickMult ?? 1);
 }
@@ -544,6 +631,10 @@ export function getProduction(state: GameState): Production {
   for (const resource of RESOURCE_IDS) total[resource] *= festival.production[resource] ?? 1;
   const aura = getFamiliarBonus(state);
   if (aura) total[aura.resource] *= aura.mult;
+  const ruleProd = getRuleProdBonus(state);
+  if (ruleProd !== 1) {
+    for (const resource of RESOURCE_IDS) total[resource] *= ruleProd;
+  }
   // Destino passivo é limitado para o reset continuar valendo a pena.
   total.fate = Math.min(total.fate, getFateYieldCap(state));
   return total;
@@ -569,6 +660,8 @@ export function getCritMin(state: GameState): number {
 }
 
 export function getClickValue(state: GameState): number {
+  // Regra Mãos Atadas: a campanha inteira sem cliques, em troca de bônus permanente.
+  if (state.activeRule === 'noClicks') return 0;
   const base = getClickMultiplier(state) * getEquippedDie(state).clickMult * getStudioClick(state);
   const fingerBonus = getFingerBonus(state) * getProduction(state).players;
   return base + fingerBonus;
@@ -630,7 +723,8 @@ export function getLegendFateBonus(state: GameState): number {
 function getFateGainMultiplier(state: GameState): number {
   return (hasBlessing(state, 'fateAmplifier') ? 1.25 : 1)
     * getLegendFateBonus(state)
-    * getEditoraFateBonus(state);
+    * getEditoraFateBonus(state)
+    * getRuleFateBonus(state);
 }
 
 export function getFateGain(state: GameState): number {
@@ -656,8 +750,19 @@ export function unlockDice(state: GameState): GameState {
   return { ...state, diceSet: [...state.diceSet, ...missing.map((die) => die.id)] };
 }
 
+/**
+ * Grava o desbloqueio do Conselheiro no save assim que o marco é alcançado,
+ * para que uma nova campanha ou publicação não o leve embora.
+ */
+export function unlockAdvisor(state: GameState): GameState {
+  if (state.advisorUnlocked) return state;
+  // O Conselheiro é recompensa de prestígio: só depois da primeira campanha.
+  if (state.campaigns < 1) return state;
+  return { ...state, advisorUnlocked: true };
+}
+
 export function applyAchievements(state: GameState): GameState {
-  const base = unlockDice(state);
+  const base = unlockAdvisor(unlockDice(state));
   const owned = new Set(base.achievements);
   const unlocked: string[] = [];
   for (const achievement of achievementsData) {
@@ -696,6 +801,12 @@ export function prestigeReset(state: GameState): GameState {
   const campaigns = state.campaigns + 1;
   const perCampaign = hasBlessing(state, 'eternalEcho') ? 0.15 : 0.1;
   const keptBuildings: Record<string, number> = {};
+  // A campanha que termina agora paga o bônus da regra que valeu do início ao fim.
+  const completedRule = state.activeRule;
+  const ruleCampaigns = { ...state.ruleCampaigns };
+  if (completedRule) {
+    ruleCampaigns[completedRule] = Math.min(RULE_BONUS_CAP, (ruleCampaigns[completedRule] ?? 0) + 1);
+  }
 
   if (hasBlessing(state, 'keeperOfStories')) {
     for (const [id, count] of Object.entries(state.buildings)) {
@@ -708,6 +819,7 @@ export function prestigeReset(state: GameState): GameState {
     ...createInitialState(),
     campaigns,
     campaignMultiplier: 1 + campaigns * perCampaign,
+    advisorUnlocked: state.advisorUnlocked || campaigns >= 1,
     fate: state.fate + gained,
     // Lifetime total, so the Destino pill stays visible and achievements keep counting.
     fateEarned: state.fateEarned + gained,
@@ -742,12 +854,22 @@ export function prestigeReset(state: GameState): GameState {
     hybridSeeds: [...state.hybridSeeds],
     playTime: state.playTime,
     soundOn: state.soundOn,
+    foreman: state.foreman,
+    activeRule: state.pendingRule,
+    pendingRule: state.pendingRule,
+    ruleCampaigns,
+    chronicle: [...state.chronicle],
+    daily: state.daily,
+    dailyBestMs: state.dailyBestMs,
     lastSeen: Date.now(),
   };
   for (const id of next.prestigeUpgradesBought) {
     prestigeUpgradesData.find((upgrade) => upgrade.id === id)?.apply(next);
   }
-  return applyCampaignStart(next);
+  const logged = campaigns === 1 || campaigns % 10 === 0
+    ? logChronicle(next, `campaign-${campaigns}`, '/icons/fate.svg', `Campanha ${campaigns} concluída (+${gained} Destino).`)
+    : next;
+  return applyCampaignStart(logged);
 }
 
 /* ------------------------------------------------------------------ */
@@ -782,6 +904,7 @@ export function publishReset(state: GameState): GameState {
 
   const next: GameState = {
     ...createInitialState(),
+    advisorUnlocked: state.advisorUnlocked || state.campaigns >= 1,
     legends: state.legends + gained,
     publications: state.publications + PUBLICATIONS_PER_PUBLISH,
     publicationsEarned: state.publicationsEarned + 1,
@@ -812,9 +935,22 @@ export function publishReset(state: GameState): GameState {
     fateEarned: state.fateEarned,
     playTime: state.playTime,
     soundOn: state.soundOn,
+    foreman: state.foreman,
+    activeRule: state.activeRule,
+    pendingRule: state.pendingRule,
+    ruleCampaigns: { ...state.ruleCampaigns },
+    chronicle: [...state.chronicle],
+    daily: state.daily,
+    dailyBestMs: state.dailyBestMs,
     lastSeen: Date.now(),
   };
-  return applyCampaignStart(applyAchievements(next));
+  const published = logChronicle(
+    next,
+    `publish-${state.publicationsEarned + 1}`,
+    '/icons/crown.svg',
+    `Saga publicada: +${gained} Lendas.`,
+  );
+  return applyCampaignStart(applyAchievements(published));
 }
 
 /* ------------------------------------------------------------------ */
@@ -829,6 +965,11 @@ export function tryBuyBuilding(state: GameState, id: string, amount: BuyAmount):
     ? maxAffordable(building.baseCost, owned, state[building.costRes])
     : amount;
   if (count <= 0) return null;
+  // Regra Mesa Enxuta: só cinco tipos diferentes de construção na campanha.
+  if (state.activeRule === 'fiveBuildings' && owned === 0) {
+    const types = Object.values(state.buildings).filter((value) => value > 0).length;
+    if (types >= 5) return null;
+  }
 
   const cost = bulkCost(building.baseCost, owned, count);
   if (state[building.costRes] < cost) return null;
@@ -872,6 +1013,8 @@ export function tryBuyUpgrade(state: GameState, id: string): GameState | null {
 }
 
 export function tryBuyPrestige(state: GameState, id: string, cost: number): GameState | null {
+  // Regra Fé Nua: a campanha inteira sem bênçãos novas.
+  if (state.activeRule === 'noBlessings') return null;
   const blessing = prestigeUpgradesData.find((entry) => entry.id === id);
   if (!blessing) return null;
   if (state.fate < cost || state.prestigeUpgradesBought.includes(id)) return null;
@@ -1230,6 +1373,7 @@ export function tryHarvestPlot(
     ...state,
     garden: [...state.garden],
     plotsHarvested: state.plotsHarvested + 1,
+    daily: bumpDaily(state.daily, 'harvests'),
   };
   next.garden[index] = null;
   let message = '';
@@ -1262,294 +1406,357 @@ export function tryHarvestPlot(
   // Crossbreeding: a mature, different neighbour unlocks a hybrid seed.
   const hybrid = getCrossbreed(state, index, now);
   if (hybrid && !state.hybridSeeds.includes(hybrid.id)) {
-    harvested = { ...harvested, hybridSeeds: [...state.hybridSeeds, hybrid.id] };
+    const discovered = { ...harvested, hybridSeeds: [...state.hybridSeeds, hybrid.id] };
     message += ` · Novo híbrido: ${hybrid.name}!`;
-    return { state: applyAchievements(harvested), message, hybrid };
+    return {
+      state: applyAchievements(logChronicle(discovered, `hybrid-${hybrid.id}`, hybrid.icon, `Híbrido descoberto: ${hybrid.name}.`)),
+      message,
+      hybrid,
+    };
   }
 
   return { state: applyAchievements(harvested), message };
 }
 
 /* ------------------------------------------------------------------ */
-/* persistence                                                         */
+/* campanhas com regra                                                 */
 /* ------------------------------------------------------------------ */
 
-export function serializeSave(state: GameState): string {
-  // Boosts e pestes são de sessão: um goblin não deve reaparecer no save.
-  return JSON.stringify({ ...state, activeBoosts: [], pest: null, lastSeen: Date.now() });
+export function getCampaignRule(id: string | null): CampaignRuleData | null {
+  if (!id) return null;
+  return CAMPAIGN_RULES.find((rule) => rule.id === id) ?? null;
 }
 
-export function saveGame(state: GameState): void {
-  try {
-    localStorage.setItem(SAVE_KEY, serializeSave(state));
-  } catch {
-    /* storage may be full or blocked; the game keeps running in memory */
-  }
+function ruleCompletions(state: GameState, ruleId: string): number {
+  return Math.min(RULE_BONUS_CAP, Math.max(0, Math.floor(state.ruleCampaigns[ruleId] ?? 0)));
 }
 
-
-function publicationsEarned(parsed: Record<string, unknown>): number {
-  const legacy = Math.max(0, Math.floor(finite(parsed.publications)));
-  const earned = parsed.publicationsEarned;
-  return typeof earned === 'number' && Number.isFinite(earned)
-    ? Math.max(0, Math.floor(earned))
-    : legacy;
+/** Bônus de produção somado por todas as campanhas concluídas com regra. */
+export function getRuleProdBonus(state: GameState): number {
+  return 1 + CAMPAIGN_RULES.reduce(
+    (sum, rule) => sum + ruleCompletions(state, rule.id) * rule.prodBonus,
+    0,
+  );
 }
 
-function editorialPoints(parsed: Record<string, unknown>): number {
-  const stored = Math.max(0, Math.floor(finite(parsed.publications)));
-  const earned = parsed.publicationsEarned;
-  // Old saves stored the number of sagas in `publications`: redeem them as points.
-  return typeof earned === 'number' && Number.isFinite(earned)
-    ? stored
-    : stored * PUBLICATIONS_PER_PUBLISH;
+/** Bônus de Destino somado por todas as campanhas concluídas com regra. */
+export function getRuleFateBonus(state: GameState): number {
+  return 1 + CAMPAIGN_RULES.reduce(
+    (sum, rule) => sum + ruleCompletions(state, rule.id) * rule.fateBonus,
+    0,
+  );
 }
 
-function finite(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+/** Escolhe a regra da próxima campanha; a campanha atual só muda no reset. */
+export function setPendingCampaignRule(state: GameState, ruleId: string | null): GameState | null {
+  if (ruleId !== null && !getCampaignRule(ruleId)) return null;
+  if (state.pendingRule === ruleId) return null;
+  return { ...state, pendingRule: ruleId };
 }
 
-function positive(value: unknown, fallback: number): number {
-  const amount = finite(value, fallback);
-  return amount > 0 ? amount : fallback;
+/* ------------------------------------------------------------------ */
+/* Contramestre (automação de fim de jogo)                             */
+/* ------------------------------------------------------------------ */
+
+export function getForemanNext(state: GameState): (typeof FOREMAN_LEVELS)[number] | null {
+  return FOREMAN_LEVELS[state.foreman] ?? null;
 }
 
-function countRecord(value: unknown): Record<string, number> {
-  if (!value || typeof value !== 'object') return {};
-  const counts: Record<string, number> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    const amount = Math.floor(finite(raw));
-    if (amount > 0) counts[key] = amount;
-  }
-  return counts;
-}
-
-/** Maestria aceita só construções existentes e nunca passa do nível máximo. */
-function masteryRecord(value: unknown): Record<string, number> {
-  if (!value || typeof value !== 'object') return {};
-  const levels: Record<string, number> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    if (!buildingsData.some((building) => building.id === key)) continue;
-    const level = Math.min(ARTIFICER_MAX_MASTERY, Math.max(0, Math.floor(finite(raw))));
-    if (level > 0) levels[key] = level;
-  }
-  return levels;
-}
-
-function multiplierRecord(value: unknown): Record<string, number> {
-  if (!value || typeof value !== 'object') return {};
-  const multipliers: Record<string, number> = {};
-  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
-    const amount = positive(raw, 1);
-    if (amount !== 1) multipliers[key] = amount;
-  }
-  return multipliers;
-}
-
-function stringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === 'string');
-}
-
-function gardenRecord(value: unknown): (GardenPlot | null)[] {
-  if (!Array.isArray(value)) return [];
-  return value.slice(0, GARDEN_MAX_SLOTS).map((entry) => {
-    if (!entry || typeof entry !== 'object') return null;
-    const record = entry as { seedId?: unknown; plantedAt?: unknown };
-    if (typeof record.seedId !== 'string' || !seedById(record.seedId)) return null;
-    return { seedId: record.seedId, plantedAt: finite(record.plantedAt, Date.now()) };
+/** Compra o próximo nível do Contramestre gastando Lendas. */
+export function tryBuyForeman(state: GameState): GameState | null {
+  const level = getForemanNext(state);
+  if (!level || state.legends < level.cost) return null;
+  return applyAchievements({
+    ...state,
+    legends: state.legends - level.cost,
+    foreman: state.foreman + 1,
   });
 }
 
+/** Construção com melhor ganho de jogadores por custo que já cabe no saldo. */
+function bestForemanBuilding(state: GameState): string | null {
+  const current = getProduction(state).players;
+  let best: { id: string; score: number } | null = null;
+  for (const building of buildingsData) {
+    if (!building.req(state)) continue;
+    const owned = state.buildings[building.id] ?? 0;
+    const cost = buildingCost(building.baseCost, owned);
+    if (state[building.costRes] < cost) continue;
+    const after = getProduction({
+      ...state,
+      buildings: { ...state.buildings, [building.id]: owned + 1 },
+    }).players;
+    const gain = after - current;
+    if (gain <= 0) continue;
+    const score = gain / cost;
+    if (!best || score > best.score) best = { id: building.id, score };
+  }
+  return best?.id ?? null;
+}
+
+export interface ForemanResult {
+  state: GameState;
+  actions: string[];
+}
+
 /**
- * Turns any parsed save (current, legacy or hand-edited) into a complete,
- * crash-free state. Returns null when the payload is not a save at all.
+ * Um ciclo do Contramestre: compra melhorias e construções, cuida do Grimório
+ * e rola dados com folga no saldo. Retorna null quando não há nada a fazer.
  */
-/** Curva antiga: 25·(N−1)². O XP é reescalado uma vez para o nível de quem já jogava não cair. */
-const LEGACY_FAMILIAR_XP_PER_LEVEL = 25;
+export function foremanTick(state: GameState, random: () => number = Math.random): ForemanResult | null {
+  if (state.foreman <= 0) return null;
+  let next = state;
+  const actions: string[] = [];
 
-function normalizeFamiliar(raw: unknown): { xp: number; aura: string | null; curve: number } {
-  const parsed = (raw ?? {}) as { xp?: unknown; aura?: unknown; curve?: unknown };
-  const aura = typeof parsed.aura === 'string' && familiarAurasData.some((entry) => entry.id === parsed.aura)
-    ? parsed.aura
-    : null;
-  const legacy = finite(parsed.curve, 0) < FAMILIAR_CURVE_VERSION;
-  const factor = legacy ? FAMILIAR_XP_PER_LEVEL / LEGACY_FAMILIAR_XP_PER_LEVEL : 1;
-  return {
-    xp: Math.max(0, finite(parsed.xp)) * factor,
-    aura,
-    curve: FAMILIAR_CURVE_VERSION,
-  };
-}
-
-function normalizeFestival(raw: unknown): { month: string; points: number; claimed: string[] } {
-  const month = currentMonthKey();
-  const parsed = (raw ?? {}) as { month?: unknown; points?: unknown; claimed?: unknown };
-  if (parsed.month !== month) return { month, points: 0, claimed: [] };
-  return {
-    month,
-    points: Math.max(0, finite(parsed.points)),
-    claimed: stringArray(parsed.claimed).filter((id) => festivalTiersData.some((tier) => tier.id === id)),
-  };
-}
-
-function normalizeResearch(raw: unknown): ResearchState {
-  const parsed = (raw ?? {}) as { active?: unknown; startedAt?: unknown; done?: unknown };
-  const done = stringArray(parsed.done).filter((id) => researchData.some((project) => project.id === id));
-  const active = typeof parsed.active === 'string'
-    && researchData.some((project) => project.id === parsed.active)
-    && !done.includes(parsed.active)
-    ? parsed.active
-    : null;
-  return {
-    active,
-    startedAt: active ? finite(parsed.startedAt, Date.now()) : null,
-    done,
-  };
-}
-
-function normalizeLarvae(raw: unknown): Larva[] {
-  if (!Array.isArray(raw)) return [];
-  const larvae: Larva[] = [];
-  for (const entry of raw.slice(0, LARVA_MAX)) {
-    if (!entry || typeof entry !== 'object') continue;
-    const record = entry as { spawnedAt?: unknown; eaten?: unknown };
-    larvae.push({
-      spawnedAt: finite(record.spawnedAt, Date.now()),
-      eaten: Math.max(0, finite(record.eaten)),
-    });
+  let upgraded = false;
+  for (let step = 0; step < 20; step += 1) {
+    const ids = affordableUpgrades(next);
+    if (ids.length === 0) break;
+    const after = tryBuyUpgrade(next, ids[0]);
+    if (!after) break;
+    next = after;
+    upgraded = true;
   }
-  return larvae;
-}
+  if (upgraded) actions.push('melhorias');
 
-function normalizePantheon(raw: unknown): (string | null)[] {
-  const slots: (string | null)[] = [null, null];
-  if (!Array.isArray(raw)) return slots;
-  for (let index = 0; index < PANTHEON_SLOTS; index += 1) {
-    const id = raw[index];
-    if (typeof id === 'string' && pantheonData.some((god) => god.id === id) && !slots.includes(id)) {
-      slots[index] = id;
+  if (next.foreman >= 2) {
+    let bought = 0;
+    for (let step = 0; step < 2; step += 1) {
+      const id = bestForemanBuilding(next);
+      if (!id) break;
+      const after = tryBuyBuilding(next, id, 1);
+      if (!after) break;
+      next = after;
+      bought += 1;
+    }
+    if (bought > 0) actions.push(`${bought} construção(ões)`);
+  }
+
+  if (next.foreman >= 3) {
+    const slots = getGardenSlots(next);
+    let harvested = 0;
+    for (let index = 0; index < slots; index += 1) {
+      if (!getPlotStatus(next, index)?.mature) continue;
+      const result = tryHarvestPlot(next, index);
+      if (!result) continue;
+      next = result.state;
+      harvested += 1;
+    }
+    if (harvested > 0) actions.push(`${harvested} trama(s)`);
+
+    const empty = Array.from({ length: slots }, (_, index) => index).find((index) => !next.garden[index]);
+    if (empty !== undefined) {
+      const seed = allSeedsData
+        .filter((entry) => entry.req(next) && getSeedCost(next, entry) <= next.inspiration)
+        .sort((a, b) => getSeedCost(next, b) - getSeedCost(next, a))[0];
+      if (seed) {
+        const planted = tryPlantSeed(next, empty, seed.id);
+        if (planted) {
+          next = planted;
+          actions.push(`plantou ${seed.name}`);
+        }
+      }
     }
   }
-  return slots;
+
+  if (next.foreman >= 4) {
+    const cost = getRollCost(next);
+    if (cost > 0 && next.dice >= cost * FOREMAN_DICE_RESERVE) {
+      const roll = resolveRoll(next, Math.floor(random() * 20) + 1);
+      const gold = rollGoldReward(roll, getProduction(next), next);
+      next = applyDiceRoll({ ...next, dice: next.dice - cost }, roll, gold);
+      actions.push(`rolou ${roll}`);
+    }
+  }
+
+  if (actions.length === 0) return null;
+  return { state: applyAchievements(next), actions };
 }
 
-export function normalizeSave(raw: unknown): GameState | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const parsed = raw as Partial<GameState> & Record<string, unknown>;
-  if (typeof parsed.players !== 'number' || !Number.isFinite(parsed.players)) return null;
+/**
+ * Contramestre IV resolve Mesas ao Vivo durante ausências longas: uma a cada
+ * 30 minutos, no máximo 3, sem o bônus de pressa (a luta não foi jogada).
+ */
+export function applyForemanOfflineBosses(state: GameState, lastSeen: number, now = Date.now()): GameState {
+  if (state.foreman < FOREMAN_LEVELS.length) return state;
+  const minutes = Math.max(0, (now - lastSeen) / 60000);
+  const wins = Math.min(FOREMAN_OFFLINE_BOSS_CAP, Math.floor(minutes / FOREMAN_OFFLINE_BOSS_MINUTES));
+  if (wins <= 0) return state;
 
-  const campaigns = Math.max(0, Math.floor(finite(parsed.campaigns)));
-  const diceSet = stringArray(parsed.diceSet).filter((id) => diceSetData.some((die) => die.id === id));
-  if (!diceSet.includes('d4')) diceSet.unshift('d4');
-  const equippedDie = typeof parsed.equippedDie === 'string' && diceSet.includes(parsed.equippedDie)
-    ? parsed.equippedDie
-    : 'd4';
-  const research = normalizeResearch(parsed.research);
-  const state: GameState = {
-    ...createInitialState(),
-    players: finite(parsed.players), playersEarned: finite(parsed.playersEarned),
-    gold: finite(parsed.gold), goldEarned: finite(parsed.goldEarned),
-    dice: finite(parsed.dice), diceEarned: finite(parsed.diceEarned),
-    inspiration: finite(parsed.inspiration), inspirationEarned: finite(parsed.inspirationEarned),
-    fate: finite(parsed.fate), fateEarned: finite(parsed.fateEarned),
-    clicks: finite(parsed.clicks),
-    clickMultiplier: positive(parsed.clickMultiplier, 1),
-    globalMultiplier: positive(parsed.globalMultiplier, 1),
-    buildings: countRecord(parsed.buildings),
-    buildingMultipliers: multiplierRecord(parsed.buildingMultipliers),
-    upgradesBought: stringArray(parsed.upgradesBought),
-    campaigns,
-    campaignMultiplier: positive(parsed.campaignMultiplier, 1 + campaigns * 0.1),
-    prestigeUpgradesBought: stringArray(parsed.prestigeUpgradesBought),
-    bossesDefeated: Math.max(0, Math.floor(finite(parsed.bossesDefeated))),
-    legends: Math.max(0, Math.floor(finite(parsed.legends))),
-    publications: editorialPoints(parsed),
-    publicationsEarned: publicationsEarned(parsed),
-    editorialUpgrades: stringArray(parsed.editorialUpgrades)
-      .filter((id) => editorialData.some((node) => node.id === id)),
-    artificerDice: Math.max(0, Math.floor(finite(parsed.artificerDice))),
-    artificerEarned: Math.max(0, Math.floor(finite(parsed.artificerEarned))),
-    masteryLevels: masteryRecord(parsed.masteryLevels),
-    pest: null,
-    pestsExpelled: Math.max(0, Math.floor(finite(parsed.pestsExpelled))),
-    achievements: stringArray(parsed.achievements),
-    goldenDiceCollected: finite(parsed.goldenDiceCollected),
-    diceRolls: finite(parsed.diceRolls),
-    playTime: finite(parsed.playTime),
-    lastSeen: finite(parsed.lastSeen, Date.now()),
-    activeBoosts: [],
-    garden: gardenRecord(parsed.garden),
-    plotsHarvested: finite(parsed.plotsHarvested),
-    hybridSeeds: stringArray(parsed.hybridSeeds)
-      .filter((id) => gardenHybridsData.some((seed) => seed.id === id)),
-    diceSet,
-    equippedDie,
-    studioLevels: countRecord(parsed.studioLevels),
-    familiar: normalizeFamiliar(parsed.familiar),
-    festival: normalizeFestival(parsed.festival),
-    pantheon: normalizePantheon(parsed.pantheon),
-    research,
-    larvae: research.done.includes(RESEARCH_HUNGER_ID) ? normalizeLarvae(parsed.larvae) : [],
-    larvaePopped: Math.max(0, Math.floor(finite(parsed.larvaePopped))),
-    soundOn: parsed.soundOn !== false,
+  let next = state;
+  for (let win = 0; win < wins; win += 1) {
+    next = applyBossVictory({ ...next, activeBoosts: [] }).state;
+  }
+  return logChronicle(
+    next,
+    `foreman-offline-${Math.floor(now / 3600000)}`,
+    '/icons/artificer.svg',
+    `O Contramestre resolveu ${wins} Mesa${wins > 1 ? 's' : ''} ao Vivo enquanto você estava fora.`,
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Crônicas                                                            */
+/* ------------------------------------------------------------------ */
+
+export function logChronicle(state: GameState, id: string, icon: string, text: string): GameState {
+  if (state.chronicle.some((entry) => entry.id === id)) return state;
+  return {
+    ...state,
+    chronicle: [{ id, at: Date.now(), icon, text }, ...state.chronicle].slice(0, CHRONICLE_MAX),
   };
-
-  // Redeem the old 'portal' building id so legacy saves keep their progress.
-  const legacyPortal = state.buildings.portal;
-  if (legacyPortal && !state.buildings.planarPortal) state.buildings.planarPortal = legacyPortal;
-  delete state.buildings.portal;
-
-  return state;
 }
 
-function computeOffline(state: GameState, lastSeen: number): OfflineReport | null {
-  const elapsed = Math.max(0, (Date.now() - lastSeen) / 1000);
-  if (elapsed < 60) return null;
+/* ------------------------------------------------------------------ */
+/* Mesa do Dia (desafio determinístico, sem servidor)                  */
+/* ------------------------------------------------------------------ */
 
-  const hasMaster = hasBlessing(state, 'offlineMaster');
-  const cap = hasBlessing(state, 'deepDreams') ? 72 : hasMaster ? 24 : 8;
-  const efficiency = hasBlessing(state, 'dreamTavern') ? 1.5 : hasMaster ? 1 : 0.5;
-  const seconds = Math.min(elapsed, cap * 3600);
-  // Larvas não crescem offline: o ganho offline ignora o dreno delas.
-  const production = getProduction(state.larvae.length > 0 ? { ...state, larvae: [] } : state);
-  const gains = createEmptyProduction();
-  let anything = false;
+export function dailyKey(now = Date.now()): string {
+  const date = new Date(now);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
+function hashDayKey(key: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
+
+export interface DailyObjective {
+  id: DailyObjectiveId;
+  label: string;
+  target: number;
+}
+
+export interface DailyChallenge {
+  key: string;
+  objectives: DailyObjective[];
+}
+
+const DAILY_LABELS: Record<DailyObjectiveId, string> = {
+  clicks: 'cliques na taverna',
+  bosses: 'Mesas ao Vivo vencidas',
+  harvests: 'tramas colhidas',
+};
+
+/** Sempre os mesmos dois objetivos para a mesma data, em qualquer máquina. */
+export function getDailyChallenge(now = Date.now()): DailyChallenge {
+  const key = dailyKey(now);
+  const seed = hashDayKey(key);
+  const pool: DailyObjectiveId[] = ['clicks', 'bosses', 'harvests'];
+  const start = seed % pool.length;
+  const picked = [pool[start], pool[(start + 1) % pool.length]];
+  const targets: Record<DailyObjectiveId, number> = {
+    clicks: 120 + (seed % 201),
+    bosses: 1 + ((seed >>> 3) % 2),
+    harvests: 2 + ((seed >>> 5) % 4),
+  };
+  return {
+    key,
+    objectives: picked.map((id) => ({ id, label: DAILY_LABELS[id], target: targets[id] })),
+  };
+}
+
+/** Coerção segura de um valor cru (save antigo, JSON editado) para número. */
+export function finite(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+export function normalizeDaily(raw: unknown, now = Date.now()): DailyState {
+  const date = dailyKey(now);
+  const parsed = (raw ?? {}) as Partial<DailyState>;
+  if (parsed.date !== date) {
+    return { date, clicks: 0, bosses: 0, harvests: 0, startedAt: null, bestMs: null, claimed: false };
+  }
+  return {
+    date,
+    clicks: Math.max(0, Math.floor(finite(parsed.clicks))),
+    bosses: Math.max(0, Math.floor(finite(parsed.bosses))),
+    harvests: Math.max(0, Math.floor(finite(parsed.harvests))),
+    startedAt: typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt) ? parsed.startedAt : null,
+    bestMs: typeof parsed.bestMs === 'number' && Number.isFinite(parsed.bestMs) ? parsed.bestMs : null,
+    claimed: parsed.claimed === true,
+  };
+}
+
+function bumpDaily(daily: unknown, field: 'clicks' | 'bosses' | 'harvests'): DailyState {
+  const fresh = normalizeDaily(daily);
+  return {
+    ...fresh,
+    [field]: fresh[field] + 1,
+    startedAt: fresh.startedAt ?? Date.now(),
+  };
+}
+
+export function recordDailyClick(state: GameState): GameState {
+  return { ...state, daily: bumpDaily(state.daily, 'clicks') };
+}
+
+export function dailyProgress(state: GameState, id: DailyObjectiveId): number {
+  return normalizeDaily(state.daily)[id];
+}
+
+export function isDailyComplete(state: GameState, challenge = getDailyChallenge()): boolean {
+  const progress = normalizeDaily(state.daily);
+  return challenge.objectives.every((objective) => progress[objective.id] >= objective.target);
+}
+
+/** Paga a Mesa do Dia uma vez por dia: 1 Dado de Artífice e produção x3 por 3 min. */
+export function claimDaily(state: GameState, now = Date.now()): GameState | null {
+  const challenge = getDailyChallenge(now);
+  const daily = normalizeDaily(state.daily, now);
+  if (daily.claimed) return null;
+  if (!challenge.objectives.every((objective) => daily[objective.id] >= objective.target)) return null;
+
+  const elapsed = daily.startedAt ? Math.max(0, now - daily.startedAt) : 0;
+  const next: GameState = {
+    ...state,
+    daily: { ...daily, claimed: true, bestMs: elapsed },
+    dailyBestMs: state.dailyBestMs === null ? elapsed : Math.min(state.dailyBestMs, elapsed),
+    artificerDice: state.artificerDice + 1,
+    activeBoosts: [
+      ...state.activeBoosts.filter((boost) => boost.id !== 'dailyChallenge'),
+      { id: 'dailyChallenge', name: 'Mesa do Dia', desc: 'Produção x3', prodMult: 3, clickMult: 1, timeLeft: 180 },
+    ],
+  };
+  return logChronicle(next, `daily-${challenge.key}`, '/icons/trophy.svg', 'Mesa do Dia concluída.');
+}
+
+/* ------------------------------------------------------------------ */
+/* persistence                                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Avança a taverna pelo tempo real decorrido, e não por um tique fixo.
+ * Navegadores desaceleram (ou congelam) timers em abas em segundo plano; sem
+ * isso, minutos de produção e de bônus sumiam em silêncio.
+ */
+export function advanceGame(state: GameState, seconds: number): GameState {
+  const delta = Math.min(Math.max(0, seconds), MAX_CATCHUP_SECONDS);
+  if (delta <= 0) return state;
+
+  const next: GameState = { ...state, playTime: state.playTime + delta };
+  if (state.activeBoosts.length > 0) {
+    next.activeBoosts = state.activeBoosts
+      .map((boost) => ({ ...boost, timeLeft: boost.timeLeft - delta }))
+      .filter((boost) => boost.timeLeft > 0);
+  }
+
+  const production = getProduction(next);
   for (const resource of RESOURCE_IDS) {
-    const amount = production[resource] * seconds * efficiency;
-    if (amount > 0.5) {
-      gains[resource] = amount;
-      anything = true;
-    }
+    addResource(next, resource, production[resource] * delta);
   }
-
-  return anything ? { seconds, gains } : null;
-}
-
-export function loadGame(): { state: GameState; offline: OfflineReport | null } {
-  const base = createInitialState();
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
-  } catch {
-    raw = null;
-  }
-  if (!raw) return { state: base, offline: null };
-
-  try {
-    const parsed = JSON.parse(raw) as { lastSeen?: unknown };
-    const state = normalizeSave(parsed);
-    if (!state) return { state: base, offline: null };
-
-    const offline = computeOffline(state, finite(parsed.lastSeen, Date.now()));
-    if (offline) {
-      for (const resource of RESOURCE_IDS) addResource(state, resource, offline.gains[resource]);
-    }
-    return { state: applyAchievements(grantArtificerDice(state)), offline };
-  } catch {
-    return { state: base, offline: null };
-  }
+  if (next.larvae.length > 0) next.larvae = feedLarvae(next, production.players, delta);
+  next.familiar = { ...next.familiar, xp: next.familiar.xp + FAMILIAR_XP_PER_SECOND * delta };
+  const month = currentMonthKey();
+  next.festival = next.festival.month === month
+    ? { ...next.festival, points: next.festival.points + FESTIVAL_POINTS_PER_SECOND * delta }
+    : { month, points: FESTIVAL_POINTS_PER_SECOND * delta, claimed: [] };
+  return applyAchievements(grantArtificerDice(next));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1578,8 +1785,22 @@ export function getMissingSynergyBuildings(state: GameState, synergy: SynergyDat
 /* Mesas ao Vivo (boss encounters)                                     */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Click power used by Mesas ao Vivo. Temporary boosts are left out on purpose:
+ * a boss must not spawn with the 777x HP of a Fúria dos Dados that expires
+ * before the fight ends. Permanent multipliers (dice, Estúdio, Panteão,
+ * festival, fame, campaigns) still scale the table.
+ */
+export function getBossClickValue(state: GameState): number {
+  const base = getClickMultiplier(state, false) * getEquippedDie(state).clickMult * getStudioClick(state);
+  // Dedos de Ouro pay a share of players/s; strip production boosts too so
+  // the bonus does not shrink when Frenesi or the Troféu da Mesa runs out.
+  const stablePlayers = getProduction(state).players / getBoostProd(state);
+  return base + getFingerBonus(state) * stablePlayers;
+}
+
 export function getBossDamage(state: GameState): number {
-  return Math.max(1, Math.round(getClickValue(state) * 10));
+  return Math.max(1, Math.round(getBossClickValue(state) * 10));
 }
 
 export function nextBossDelay(random: () => number = Math.random): number {
@@ -1732,7 +1953,11 @@ export function applyBossVictory(state: GameState, boss?: BossEncounter): { stat
     fate: getEditoraBossFate(state) + (boss && boss.timeLeft > BOSS_DURATION * 0.5 ? 1 : 0),
   };
 
-  const next: GameState = { ...state, bossesDefeated: state.bossesDefeated + 1 };
+  const next: GameState = {
+    ...state,
+    bossesDefeated: state.bossesDefeated + 1,
+    daily: bumpDaily(state.daily, 'bosses'),
+  };
   for (const resource of RESOURCE_IDS) addResource(next, resource, gains[resource]);
 
   const boosted = applyBoost(next, {
@@ -1743,7 +1968,10 @@ export function applyBossVictory(state: GameState, boss?: BossEncounter): { stat
     clickMult: 1,
     timeLeft: 30,
   });
-  return { state: applyAchievements(boosted), gains };
+  const logged = state.bossesDefeated === 0
+    ? logChronicle(boosted, 'firstBoss', '/icons/trophy.svg', `Primeira Mesa ao Vivo vencida${boss ? `: ${boss.name}` : ''}.`)
+    : boosted;
+  return { state: applyAchievements(logged), gains };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1781,6 +2009,11 @@ export function getEditoraBossFate(state: GameState): number {
 /** Start-of-campaign bonuses from the Início branch. */
 export function applyCampaignStart(state: GameState): GameState {
   let next = state;
+  // Mãos Atadas zera os cliques: sem um caixa inicial a campanha não compraria
+  // nem a primeira construção e ficaria travada para sempre.
+  if (next.activeRule === 'noClicks' && next.playersEarned === 0 && next.players <= 0) {
+    next = { ...next, players: buildingsData[0].baseCost * 3 };
+  }
   if (hasEditorialUpgrade(next, 'advance')) {
     next = {
       ...next,
@@ -1999,7 +2232,7 @@ export function startResearch(state: GameState, id: string, now = Date.now()): G
 /** Marks the active project as finished; called by the app timer. */
 export function finishResearch(state: GameState, id: string): GameState {
   if (state.research.active !== id) return state;
-  return {
+  const next: GameState = {
     ...state,
     research: {
       active: null,
@@ -2007,6 +2240,10 @@ export function finishResearch(state: GameState, id: string): GameState {
       done: state.research.done.includes(id) ? state.research.done : [...state.research.done, id],
     },
   };
+  const project = researchData.find((entry) => entry.id === id);
+  return project
+    ? logChronicle(next, `research-${id}`, project.icon, `Pesquisa concluída: ${project.name}.`)
+    : next;
 }
 
 /** Uma Só Mente done: a taverna está faminta e as larvas podem aparecer. */

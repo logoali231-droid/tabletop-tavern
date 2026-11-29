@@ -38,6 +38,14 @@ function resourceLabel(resource: string): string {
   return RESOURCES.find((entry) => entry.id === resource)?.label ?? resource;
 }
 
+function perUnitLabel(state: GameState, building: BuildingData): string {
+  const buildingMult = state.buildingMultipliers[building.id] ?? 1;
+  const parts = Object.entries(building.yield)
+    .map(([resource, amount]) =>
+      `+${formatRate((amount ?? 0) * buildingMult * getProdMultiplier(state))} ${resourceLabel(resource)}/s`);
+  return parts.length > 0 ? parts.join(' · ') : 'sem produção';
+}
+
 function outputLabel(state: GameState, building: BuildingData): string {
   const output = getBuildingOutput(state, building);
   const parts = Object.entries(output)
@@ -60,6 +68,8 @@ export default function Shop({
   const [tab, setTab] = useState<'buildings' | 'upgrades'>('buildings');
   const [mode, setMode] = useState<Mode>('buy');
   const [hover, setHover] = useState<Hover | null>(null);
+  // No celular não existe hover: os detalhes abrem no toque do botão ⓘ.
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const availableUpgrades = upgrades.filter(
     (upgrade) => upgrade.req(state) && !state.upgradesBought.includes(upgrade.id),
@@ -254,7 +264,32 @@ export default function Shop({
                     {!locked && owned > 0 ? (
                       <div className="row-yield">{outputLabel(state, building)}</div>
                     ) : null}
+                    {!locked && expanded === building.id ? (
+                      <div className="row-details">
+                        <span>Cada unidade: {perUnitLabel(state, building)}</span>
+                        <span>Total atual: {owned > 0 ? outputLabel(state, building) : '—'}</span>
+                        <span>
+                          Próxima: {formatNumber(buildingCost(building.baseCost, owned))}{' '}
+                          {resourceLabel(building.costRes)}
+                          {owned > 0 ? ` · produção x${state.buildingMultipliers[building.id] ?? 1}` : ''}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
+                  {!locked ? (
+                    <button
+                      type="button"
+                      className={`row-info${expanded === building.id ? ' open' : ''}`}
+                      aria-label={`Detalhes de ${building.name}`}
+                      aria-expanded={expanded === building.id}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setExpanded(expanded === building.id ? null : building.id);
+                      }}
+                    >
+                      i
+                    </button>
+                  ) : null}
                   {!locked ? (
                     <div className="row-right">
                       {selling ? (
@@ -289,7 +324,7 @@ export default function Shop({
           <p className="shop-hint">
             {mode === 'sell'
               ? `Clique numa construção para vender ${sellLabel} e receber metade do valor pago.`
-              : 'Clique numa construção para comprar. Passe o mouse para ver os detalhes.'}
+              : 'Clique numa construção para comprar. Toque no ⓘ para ver os detalhes.'}
           </p>
         </>
       ) : (

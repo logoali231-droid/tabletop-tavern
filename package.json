@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node scripts/test.mjs",
+    "sim": "esbuild scripts/simulate.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/tabletop-sim.mjs --log-level=warning && node node_modules/.cache/tabletop-sim.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

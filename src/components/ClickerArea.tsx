@@ -15,6 +15,7 @@ import {
 } from '../utils/game';
 import { researchData } from '../data/gameData';
 import { formatNumber, formatRate } from '../utils/format';
+import { isSystemVisible } from '../utils/unlocks';
 
 interface Props {
   state: GameState;
@@ -31,6 +32,10 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
   const gods = getPantheonBonus(state).gods.length;
   const research = getResearchStatus(state);
   const hungry = isTavernHungry(state);
+  const showFamiliar = isSystemVisible(state, 'familiar');
+  const showFestival = isSystemVisible(state, 'festival');
+  const showPantheon = isSystemVisible(state, 'pantheon');
+  const showResearch = isResearchUnlocked(state);
   const monthShort = new Date().toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
 
   return (
@@ -98,38 +103,45 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
         </div>
       ) : null}
 
+      {showFamiliar || showFestival || showPantheon || showResearch ? (
       <div className="world-strip">
-        <button
-          type="button"
-          className="world-chip"
-          onClick={() => onOpen('familiar')}
-          title="Familiar: XP e auras"
-        >
-          <img src="/icons/lute.svg" alt="" className="game-icon" />
-          <span className="world-chip-label">Familiar</span>
-          <span className="world-chip-value">Nv {familiar.level}</span>
-        </button>
-        <button
-          type="button"
-          className="world-chip"
-          onClick={() => onOpen('festival')}
-          title={festival.name}
-        >
-          <img src={festival.icon} alt="" className="game-icon" />
-          <span className="world-chip-label">Festival</span>
-          <span className="world-chip-value">{monthShort}</span>
-        </button>
-        <button
-          type="button"
-          className="world-chip"
-          onClick={() => onOpen('pantheon')}
-          title="Panteão dos Deuses: dois assentos"
-        >
-          <img src="/icons/fate.svg" alt="" className="game-icon" />
-          <span className="world-chip-label">Panteão</span>
-          <span className="world-chip-value">{gods}/2</span>
-        </button>
-        {isResearchUnlocked(state) ? (
+        {showFamiliar ? (
+          <button
+            type="button"
+            className="world-chip"
+            onClick={() => onOpen('familiar')}
+            title="Familiar: XP e auras"
+          >
+            <img src="/icons/lute.svg" alt="" className="game-icon" />
+            <span className="world-chip-label">Familiar</span>
+            <span className="world-chip-value">Nv {familiar.level}</span>
+          </button>
+        ) : null}
+        {showFestival ? (
+          <button
+            type="button"
+            className="world-chip"
+            onClick={() => onOpen('festival')}
+            title={festival.name}
+          >
+            <img src={festival.icon} alt="" className="game-icon" />
+            <span className="world-chip-label">Festival</span>
+            <span className="world-chip-value">{monthShort}</span>
+          </button>
+        ) : null}
+        {showPantheon ? (
+          <button
+            type="button"
+            className="world-chip"
+            onClick={() => onOpen('pantheon')}
+            title="Panteão dos Deuses: dois assentos"
+          >
+            <img src="/icons/fate.svg" alt="" className="game-icon" />
+            <span className="world-chip-label">Panteão</span>
+            <span className="world-chip-value">{gods}/2</span>
+          </button>
+        ) : null}
+        {showResearch ? (
           <button
             type="button"
             className="world-chip"
@@ -146,6 +158,7 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
           </button>
         ) : null}
       </div>
+      ) : null}
 
       <div className="clicker-meta">
         <div className="meta-item">

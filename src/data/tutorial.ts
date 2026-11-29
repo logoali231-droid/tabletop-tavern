@@ -18,7 +18,7 @@ export const GARDEN_TUTORIAL_KEY = 'tabletop-tavern-garden-tutorial-v1';
 export const tutorialSteps: TutorialStep[] = [
   {
     title: 'Bem-vindo à Tabletop Tavern',
-    text: 'Você é o mestre da taverna: cada sessão hospedada atrai jogadores, e jogadores compram construções que produzem sozinhos. Este tour passa por todos os sistemas em cerca de dois minutos.',
+    text: 'Você é o mestre da taverna: cada sessão hospedada atrai jogadores, e jogadores compram construções que produzem sozinhos. Tabletop Tavern é altamente inspirado em Cookie Clicker, de Orteil e Dashnet — mas com mesa, dados e cinco recursos. Este tour passa por todos os sistemas em cerca de dois minutos.',
   },
   {
     title: 'Hospede sessões',
@@ -84,7 +84,7 @@ export const tutorialSteps: TutorialStep[] = [
     title: 'Prestígio',
     modal: 'prestige',
     target: '.modal',
-    text: 'Quando a campanha render pelo menos 1 Destino, reinicie: você troca recursos e construções por Destino e compra 46 bênçãos em 8 grupos, que mudam regras do jogo para sempre.',
+    text: 'Quando a campanha render pelo menos 1 Destino, reinicie: você troca recursos e construções por Destino e compra 47 bênçãos em 9 grupos, que mudam regras do jogo para sempre.',
   },
   {
     title: 'Publicar a Campanha',

@@ -2,7 +2,7 @@ export type ResourceType = 'players' | 'gold' | 'dice' | 'inspiration' | 'fate';
 
 export type BuyAmount = 1 | 10 | 100 | 'max';
 
-export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research';
+export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research' | 'advisor' | 'chronicle';
 
 export type Production = Record<ResourceType, number>;
 
@@ -132,6 +132,43 @@ export interface DieData {
   reqHint: string;
 }
 
+/** Regra opcional de campanha: restringe o jogo em troca de bônus permanente. */
+export interface CampaignRuleData {
+  id: string;
+  name: string;
+  icon: string;
+  desc: string;
+  restriction: string;
+  /** Bônus permanente somado por campanha concluída com a regra. */
+  prodBonus: number;
+  fateBonus: number;
+}
+
+/** Uma linha do diário da saga, gravada quando um marco acontece. */
+export interface ChronicleEntry {
+  /** Chave única: o mesmo marco nunca é gravado duas vezes. */
+  id: string;
+  at: number;
+  icon: string;
+  text: string;
+}
+
+export type DailyObjectiveId = 'clicks' | 'bosses' | 'harvests';
+
+/** Progresso do desafio do dia (zera quando a data local muda). */
+export interface DailyState {
+  /** YYYY-MM-DD do dia a que este progresso pertence. */
+  date: string;
+  clicks: number;
+  bosses: number;
+  harvests: number;
+  /** Date.now() do primeiro progresso do dia; base para a marca de tempo. */
+  startedAt: number | null;
+  /** Tempo até concluir o desafio, em ms. */
+  bestMs: number | null;
+  claimed: boolean;
+}
+
 export interface GameState {
   players: number; playersEarned: number;
   gold: number; goldEarned: number;
@@ -159,6 +196,8 @@ export interface GameState {
   artificerEarned: number;
   /** Níveis de maestria por construção: cada nível dobra a produção dela, para sempre. */
   masteryLevels: Record<string, number>;
+  /** Conselheiro liberado para sempre; gravado no save para sobreviver a resets. */
+  advisorUnlocked: boolean;
   /** Goblin sugando a produção agora; null quando a taverna está limpa. */
   pest: Pest | null;
   /** Goblins expulsos na vida, permanente como as conquistas. */
@@ -190,6 +229,20 @@ export interface GameState {
   /** Larvas estouradas na vida, permanente como as conquistas. */
   larvaePopped: number;
   soundOn: boolean;
+  /** Contramestre comprado com Lendas (0 = nenhum, até 4). */
+  foreman: number;
+  /** Regra da campanha atual; só muda no reset. */
+  activeRule: string | null;
+  /** Regra escolhida para a próxima campanha. */
+  pendingRule: string | null;
+  /** Campanhas concluídas com cada regra; cada uma vale um bônus permanente. */
+  ruleCampaigns: Record<string, number>;
+  /** Diário da saga, mais recente primeiro. */
+  chronicle: ChronicleEntry[];
+  /** Desafio determinístico do dia (sem servidor). */
+  daily: DailyState;
+  /** Melhor marca local entre todos os desafios diários, em ms. */
+  dailyBestMs: number | null;
 }
 
 export interface BuildingData {

@@ -11,29 +11,30 @@ import {
   FAMILIAR_XP_BOSS,
   FAMILIAR_XP_CLICK,
   FAMILIAR_XP_HARVEST,
-  FAMILIAR_XP_PER_SECOND,
   FAMILIAR_XP_PRESTIGE,
   FAMILIAR_XP_PUBLISH,
-  FESTIVAL_POINTS_PER_SECOND,
-  LEGACY_SAVE_KEY,
+
   PEST_CLICKS,
   PEST_FIRST_DELAY,
   PEST_MIN_PLAYERS,
-  RESOURCE_IDS,
-  SAVE_KEY,
+
   addFamiliarXp,
   addFestivalPoints,
+  advanceGame,
   addResource,
   applyBossVictory,
   bossAttack,
   bossRitual,
   bossTaunt,
   bossTick,
+  claimDaily,
   claimFestivalTier,
   clearPantheonSlot,
-  currentMonthKey,
+  foremanTick,
+  recordDailyClick,
+  setPendingCampaignRule,
+  tryBuyForeman,
   expelPest,
-  feedLarvae,
   finishResearch,
   getReadyResearch,
   grantArtificerDice,
@@ -67,19 +68,19 @@ import {
   getRollCost,
   getStormCount,
   hasBlessing,
-  loadGame,
+
   nextBossDelay,
-  normalizeSave,
+
   pickBuildingSpecial,
   pickGoldenEffect,
   prestigeReset,
   publishReset,
   resolveRoll,
   rollGoldReward,
-  saveGame,
+
   setFamiliarAura,
   stormDieReward,
-  serializeSave,
+
   tryBuyBuilding,
   tryBuyPrestige,
   tryBuyStudio,
@@ -91,12 +92,27 @@ import {
   trySellBuilding,
   trySpeedPlot,
 } from './utils/game';
+import { LEGACY_SAVE_KEY, SAVE_KEY, loadGame, normalizeSave, saveGame, serializeSave } from './utils/save';
+import { buildAdvice, isAdvisorUnlocked, type AdvisorTip } from './utils/advisor';
+import { getSystemUnlock, getVisibleSystems } from './utils/unlocks';
+import {
+  getCloudConfig,
+  setCloudConfig,
+  clearCloudConfig,
+  pullCloudSave,
+  pushCloudSave,
+  createCloudSaveUrl,
+  importSaveFromUrl,
+  CloudSaveConfig,
+} from './utils/cloudSave';
 import ResourceBar from './components/ResourceBar';
 import ClickerArea from './components/ClickerArea';
 import Shop from './components/Shop';
 import AchievementsModal from './components/AchievementsModal';
 import StatsModal from './components/StatsModal';
+import AdvisorModal from './components/AdvisorModal';
 import SettingsModal from './components/SettingsModal';
+import ChronicleModal from './components/ChronicleModal';
 import PrestigeTree from './components/PrestigeTree';
 import PublishModal from './components/PublishModal';
 import DiceMinigame from './components/DiceMiniGame';
@@ -138,10 +154,44 @@ interface GoldenSpawn {
   bonus?: boolean;
 }
 
+/** Nuvem gravada depois deste navegador, mas com menos progresso: quem decide é a pessoa. */
+interface CloudConflict {
+  cloud: GameState;
+  cloudAt: number;
+  localAt: number;
+}
+
 const STORM_DIE_VISIBLE_MS = 6000;
+/** MantleDB free tier permite 10.000 requisições/24h; a 2s a cota acabaria em ~5h30 de jogo. */
+const CLOUD_SYNC_MS = 15000;
 
 function randomPosition() {
   return { x: 8 + Math.random() * 78, y: 16 + Math.random() * 60 };
+}
+
+/** Painel que resolve a dica da faixa de próximo passo. */
+function adviceModal(tip: AdvisorTip): ModalId {
+  if (tip.id.startsWith('research')) return 'research';
+  if (tip.id.startsWith('garden')) return 'garden';
+  if (tip.id.startsWith('artificer')) return 'artifice';
+  if (tip.id.startsWith('studio') || tip.id === 'cursed-plots') return 'studio';
+  if (tip.id.startsWith('next-blessing') || tip.id.startsWith('blessing-impact')
+    || tip.id.startsWith('research-center') || tip.id.startsWith('gold-fingers')
+    || tip.id === 'reset') {
+    return 'prestige';
+  }
+  return 'advisor';
+}
+
+function adviceAction(tip: AdvisorTip): string {
+  switch (adviceModal(tip)) {
+    case 'research': return 'Pesquisa';
+    case 'garden': return 'Grimório';
+    case 'artifice': return 'Artífice';
+    case 'studio': return 'Ideias';
+    case 'prestige': return 'Prestígio';
+    default: return 'Conselheiro';
+  }
 }
 
 export default function App() {
@@ -155,6 +205,20 @@ export default function App() {
   const [golden, setGolden] = useState<GoldenSpawn | null>(null);
   const [saveText, setSaveText] = useState('');
   const [savedAt, setSavedAt] = useState(Date.now());
+  const [cloudStatus, setCloudStatus] = useState('');
+  const [cloudUrl, setCloudUrl] = useState<string>(getCloudConfig()?.url ?? '');
+  const cloudConfigRef = useRef<CloudSaveConfig | null>(getCloudConfig());
+  // Só envia depois de ler a nuvem: um save antigo nunca deve sobrescrever um mais novo.
+  const cloudReady = useRef(getCloudConfig() === null);
+  const cloudPushInFlight = useRef(false);
+  const cloudConflictRef = useRef<CloudConflict | null>(null);
+  const [cloudConflict, setCloudConflict] = useState<CloudConflict | null>(null);
+  const [multiTab, setMultiTab] = useState(false);
+  const multiTabWarned = useRef(false);
+  /** Momento do último save local; a nuvem só sobrescreve se estiver mais nova que isto. */
+  const lastSaveAt = useRef(boot.state.lastSeen);
+  /** Último tique do jogo, para medir o tempo real decorrido. */
+  const lastTick = useRef(Date.now());
   const [boss, setBoss] = useState<BossEncounter | null>(null);
   const [tutorialStep, setTutorialStep] = useState<number | null>(() => {
     try {
@@ -289,6 +353,210 @@ export default function App() {
     }, 5200);
   }, []);
 
+  /* ---------------- segunda aba no mesmo save ---------------- */
+  const flagMultiTab = useCallback(() => {
+    setMultiTab(true);
+    if (multiTabWarned.current) return;
+    multiTabWarned.current = true;
+    pushToast({
+      title: 'Duas abas abertas',
+      desc: 'Outra aba já gravou neste save. Jogue em uma só para uma não sobrescrever a outra.',
+      icon: '/icons/scroll.svg',
+    });
+  }, [pushToast]);
+
+  useEffect(() => {
+    // O evento `storage` só chega nas outras abas: é a prova de que este save está em uso.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SAVE_KEY || !event.newValue) return;
+      flagMultiTab();
+    };
+    window.addEventListener('storage', onStorage);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel('tabletop-tavern-tabs');
+    } catch {
+      channel = null;
+    }
+    const id = Math.random().toString(36).slice(2);
+    if (channel) {
+      channel.onmessage = (event: MessageEvent) => {
+        const message = event.data as { type?: string; id?: string } | null;
+        if (!message || message.id === id) return;
+        if (message.type === 'hello') channel?.postMessage({ type: 'here', id });
+        flagMultiTab();
+      };
+      channel.postMessage({ type: 'hello', id });
+    }
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      channel?.close();
+    };
+  }, [flagMultiTab]);
+
+  /* ---------------- cloud save ---------------- */
+  const adoptCloudState = useCallback((cloud: GameState, message: string) => {
+    const hydrated = applyAchievements(grantArtificerDice(cloud));
+    // stateRef anda junto: o autosave de 2s não pode gravar o estado antigo por cima do novo.
+    stateRef.current = hydrated;
+    setState(hydrated);
+    saveGame(hydrated);
+    lastSaveAt.current = Date.now();
+    cloudReady.current = true;
+    setCloudStatus(message);
+  }, []);
+
+  const syncCloud = useCallback(async (options?: { keepalive?: boolean }) => {
+    const cloud = cloudConfigRef.current;
+    // Um envio por vez: com a nuvem lenta, os ciclos viravam fila e batiam no limite de requisições.
+    if (!cloud || !cloudReady.current || cloudConflictRef.current || cloudPushInFlight.current) return;
+    cloudPushInFlight.current = true;
+    try {
+      const result = await pushCloudSave(cloud, stateRef.current, options);
+      setCloudStatus(result.ok ? 'Sincronizado com a nuvem.' : `Erro na nuvem: ${result.error}`);
+    } catch {
+      setCloudStatus('Erro na nuvem.');
+    } finally {
+      cloudPushInFlight.current = false;
+    }
+  }, []);
+
+  /**
+   * Compara a nuvem com este navegador antes de qualquer envio. Um save remoto
+   * mais novo é adotado; se a nuvem foi gravada depois mas este navegador tem
+   * mais progresso, nada é sobrescrito até a escolha em Opções.
+   */
+  const reconcileCloud = useCallback(async (reason: 'boot' | 'focus') => {
+    const config = cloudConfigRef.current;
+    if (!config || cloudPushInFlight.current || cloudConflictRef.current) return;
+
+    const cloud = await pullCloudSave(config);
+    if (cloudConflictRef.current) return;
+    if (!cloud.state) {
+      if (!cloud.empty) {
+        // Uma entrada que não conseguimos ler não é sobrescrita: o envio fica pausado.
+        cloudReady.current = false;
+        setCloudStatus(`Nuvem não lida: ${cloud.error}. Envio pausado para não sobrescrever.`);
+        return;
+      }
+      cloudReady.current = true;
+      setCloudStatus('Nuvem conectada (nenhum save gravado ainda).');
+      await syncCloud();
+      return;
+    }
+
+    const local = stateRef.current;
+    const cloudAt = cloud.state.lastSeen;
+    const localAt = lastSaveAt.current;
+    const cloudIsNewer = cloudAt > localAt + 5000;
+    // playTime agora usa o relógio real, então mede o quanto cada lado jogou.
+    const cloudHasProgress = cloud.state.playTime >= local.playTime - 30;
+
+    // Navegador sem progresso: qualquer save da nuvem é melhor que o vazio.
+    if (local.playersEarned === 0 && cloud.state.playersEarned > 0) {
+      adoptCloudState(cloud.state, 'Save da nuvem carregado.');
+      pushToast({ title: 'Save da nuvem', desc: 'Progresso sincronizado de outra máquina.', icon: '/icons/gear.svg' });
+      return;
+    }
+
+    if (cloudIsNewer && !cloudHasProgress) {
+      cloudConflictRef.current = { cloud: cloud.state, cloudAt, localAt };
+      setCloudConflict(cloudConflictRef.current);
+      cloudReady.current = false;
+      setCloudStatus('Conflito com a nuvem: escolha qual save manter em Opções.');
+      pushToast({
+        title: 'Conflito com a nuvem',
+        desc: 'A nuvem e este navegador têm progresso diferente. Escolha qual manter em Opções.',
+        icon: '/icons/gear.svg',
+      });
+      return;
+    }
+
+    if (cloudIsNewer) {
+      adoptCloudState(cloud.state, 'Save da nuvem carregado.');
+      if (reason === 'focus') {
+        pushToast({ title: 'Save da nuvem', desc: 'Outra máquina avançou a taverna; progresso atualizado.', icon: '/icons/gear.svg' });
+      }
+      return;
+    }
+
+    cloudReady.current = true;
+    setCloudStatus(reason === 'boot' ? 'Nuvem conectada (save local mais recente).' : 'Nuvem em dia.');
+    // Ao voltar para a aba, envia só se este navegador gravou depois do último envio.
+    if (reason === 'focus' && localAt > cloudAt + 1000) await syncCloud();
+  }, [adoptCloudState, pushToast, syncCloud]);
+
+  useEffect(() => {
+    void reconcileCloud('boot');
+  }, [reconcileCloud]);
+
+  const resolveCloudConflict = async (choice: 'cloud' | 'local') => {
+    const conflict = cloudConflictRef.current;
+    if (!conflict) return;
+    cloudConflictRef.current = null;
+    setCloudConflict(null);
+    if (choice === 'cloud') {
+      adoptCloudState(conflict.cloud, 'Save da nuvem carregado (conflito resolvido).');
+      pushToast({ title: 'Save da nuvem', desc: 'A versão da nuvem foi aplicada neste navegador.', icon: '/icons/gear.svg' });
+      return;
+    }
+    cloudReady.current = true;
+    await syncCloud();
+    pushToast({ title: 'Save enviado', desc: 'A versão deste navegador substituiu a da nuvem.', icon: '/icons/gear.svg' });
+  };
+
+  /* ---------------- save recuperado do backup ---------------- */
+  useEffect(() => {
+    if (!boot.recovered) return;
+    pushToast({
+      title: 'Save recuperado',
+      desc: 'O save principal estava ilegível; usei o backup de quando esta sessão começou.',
+      icon: '/icons/scroll.svg',
+    });
+  }, [boot.recovered, pushToast]);
+
+  /* ---------------- advisor unlock ---------------- */
+  const advisorUnlocked = isAdvisorUnlocked(state);
+  const advisorWasUnlocked = useRef(advisorUnlocked);
+  /* ---------------- próximo passo (faixa fixa) ---------------- */
+  const [nextStep, setNextStep] = useState<AdvisorTip | null>(null);
+  useEffect(() => {
+    // A dica é recalculada devagar: o estado muda 10x por segundo, mas o plano
+    // não muda a cada tique, e medir toda a loja é caro.
+    const refresh = () => setNextStep(buildAdvice(stateRef.current, 'general')[0] ?? null);
+    refresh();
+    const interval = window.setInterval(refresh, 5000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!advisorWasUnlocked.current && advisorUnlocked) {
+      pushToast({
+        title: 'Conselheiro desbloqueado',
+        desc: 'A taverna já tem história para contar: peça dicas para o seu próximo passo.',
+        icon: '/icons/lute.svg',
+      });
+    }
+    advisorWasUnlocked.current = advisorUnlocked;
+  }, [advisorUnlocked, pushToast]);
+
+  /* ---------------- sistemas revelados aos poucos ---------------- */
+  const knownSystems = useRef<Set<string>>(new Set(getVisibleSystems(state)));
+  useEffect(() => {
+    // Cada sistema novo ganha um aviso no momento em que aparece: é assim que
+    // a pessoa descobre o que existe, em vez de ver dez abas de uma vez.
+    const current = getVisibleSystems(state);
+    const known = knownSystems.current;
+    const fresh = current.filter((id) => !known.has(id));
+    knownSystems.current = new Set(current);
+    for (const id of fresh) {
+      const system = getSystemUnlock(id);
+      pushToast({ title: `Novo: ${system.label}`, desc: system.desc, icon: system.icon });
+    }
+  }, [state, pushToast]);
+
   useEffect(() => {
     const interval = window.setInterval(() => {
       // Paused while a panel or the tour is open, so no fight is wasted in the background.
@@ -376,51 +644,95 @@ export default function App() {
 
   /* ---------------- game loop ---------------- */
   useEffect(() => {
+    lastTick.current = Date.now();
     const interval = window.setInterval(() => {
-      setState((previous) => {
-        const next: GameState = { ...previous };
-        next.playTime = previous.playTime + 0.1;
-
-        if (previous.activeBoosts.length > 0) {
-          next.activeBoosts = previous.activeBoosts
-            .map((boost) => ({ ...boost, timeLeft: boost.timeLeft - 0.1 }))
-            .filter((boost) => boost.timeLeft > 0);
-        }
-
-        const production = getProduction(next);
-        for (const resource of RESOURCE_IDS) {
-          addResource(next, resource, production[resource] * 0.1);
-        }
-        if (next.larvae.length > 0) next.larvae = feedLarvae(next, production.players, 0.1);
-        next.familiar = {
-          ...next.familiar,
-          xp: next.familiar.xp + FAMILIAR_XP_PER_SECOND * 0.1,
-        };
-        const month = currentMonthKey();
-        next.festival = next.festival.month === month
-          ? { ...next.festival, points: next.festival.points + FESTIVAL_POINTS_PER_SECOND * 0.1 }
-          : { month, points: FESTIVAL_POINTS_PER_SECOND * 0.1, claimed: [] };
-        return applyAchievements(grantArtificerDice(next));
-      });
+      const now = Date.now();
+      const seconds = (now - lastTick.current) / 1000;
+      lastTick.current = now;
+      // O delta real cobre timers atrasados ou congelados; o teto fica no advanceGame.
+      if (seconds <= 0) return;
+      setState((previous) => advanceGame(previous, seconds));
     }, 100);
     return () => window.clearInterval(interval);
   }, []);
 
+  /* ---------------- relógio de parede ao voltar para a aba ---------------- */
+  useEffect(() => {
+    const catchUp = () => {
+      const now = Date.now();
+      const seconds = (now - lastTick.current) / 1000;
+      lastTick.current = now;
+      if (seconds >= 1) setState((previous) => advanceGame(previous, seconds));
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      catchUp();
+      void reconcileCloud('focus');
+    };
+    // iOS/Android às vezes restauram a página do cache de navegação.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) onVisible();
+    };
+    const onOnline = () => {
+      void reconcileCloud('focus');
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [reconcileCloud]);
+
   /* ---------------- persistence ---------------- */
   useEffect(() => {
-    const persist = () => {
-      if (!skipSave.current) saveGame(stateRef.current);
+    const saveLocal = () => {
+      if (skipSave.current) return;
+      saveGame(stateRef.current);
+      lastSaveAt.current = Date.now();
     };
-    const interval = window.setInterval(() => {
-      persist();
+    const saveAndSync = () => {
+      saveLocal();
+      // keepalive: a página pode ser encerrada antes de um fetch normal terminar.
+      void syncCloud({ keepalive: true });
+    };
+    const localInterval = window.setInterval(() => {
+      saveLocal();
       setSavedAt(Date.now());
     }, 2000);
-    window.addEventListener('beforeunload', persist);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('beforeunload', persist);
-      persist();
+    const cloudInterval = window.setInterval(() => {
+      void syncCloud();
+    }, CLOUD_SYNC_MS);
+    const onHidden = () => {
+      if (document.visibilityState !== 'hidden') return;
+      saveAndSync();
     };
+    window.addEventListener('pagehide', saveAndSync);
+    window.addEventListener('beforeunload', saveAndSync);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.clearInterval(localInterval);
+      window.clearInterval(cloudInterval);
+      window.removeEventListener('pagehide', saveAndSync);
+      window.removeEventListener('beforeunload', saveAndSync);
+      document.removeEventListener('visibilitychange', onHidden);
+      saveAndSync();
+    };
+  }, [syncCloud]);
+
+  /* ---------------- Contramestre (automação comprada com Lendas) ---------------- */
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (stateRef.current.foreman <= 0) return;
+      const result = foremanTick(stateRef.current);
+      if (!result) return;
+      // stateRef anda junto para o autosave não gravar o estado de antes do ciclo.
+      stateRef.current = result.state;
+      setState(result.state);
+    }, 15000);
+    return () => window.clearInterval(interval);
   }, []);
 
   /* ---------------- achievement toasts ---------------- */
@@ -521,7 +833,7 @@ export default function App() {
       if (Math.random() < (diceGod ? 0.2 : 0.1)) addResource(next, 'dice', 1);
       if (Math.random() < (diceGod ? 0.04 : 0.02)) addResource(next, 'inspiration', 1);
       if (Math.random() < 0.01) addResource(next, 'gold', Math.max(5, production.gold * 12));
-      return applyAchievements(addFamiliarXp(addFestivalPoints(next, 1), FAMILIAR_XP_CLICK));
+      return applyAchievements(addFamiliarXp(addFestivalPoints(recordDailyClick(next), 1), FAMILIAR_XP_CLICK));
     });
 
     if (event.clientX > 0 || event.clientY > 0) {
@@ -896,6 +1208,81 @@ export default function App() {
     }
   };
 
+  const importSaveFromLink = async (url: string): Promise<string | null> => {
+    const result = await importSaveFromUrl(url);
+    if (!result.state) return result.error ?? 'Não foi possível importar.';
+    skipSave.current = true;
+    // Link do MantleDB: o mesmo endereço vira a nuvem deste navegador, então o save
+    // importado passa a ser sincronizado nele a cada 2 segundos.
+    if (result.cloud) {
+      setCloudConfig(result.cloud);
+      cloudConfigRef.current = result.cloud;
+    }
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...result.state, activeBoosts: [] }));
+    window.location.reload();
+    return null;
+  };
+
+  const connectCloud = async (): Promise<string | null> => {
+    // Cria uma nova URL de save na nuvem (namespace não-reivindicado, caminho UUID).
+    const url = createCloudSaveUrl();
+    const config: CloudSaveConfig = { provider: 'mantle', url };
+    const result = await pushCloudSave(config, stateRef.current);
+    if (!result.ok) {
+      setCloudStatus(`Erro ao criar save na nuvem: ${result.error}`);
+      return result.error ?? 'Erro ao criar save na nuvem.';
+    }
+    cloudConfigRef.current = config;
+    cloudReady.current = true;
+    cloudConflictRef.current = null;
+    setCloudConflict(null);
+    setCloudConfig(config);
+    setCloudUrl(url);
+    lastSaveAt.current = Date.now();
+    setCloudStatus('Save na nuvem criado e sincronizado.');
+    return null;
+  };
+
+  const disconnectCloud = () => {
+    cloudConfigRef.current = null;
+    cloudConflictRef.current = null;
+    setCloudConflict(null);
+    clearCloudConfig();
+    setCloudUrl('');
+    setCloudStatus('Desconectado da nuvem.');
+  };
+
+  const buyForeman = () => {
+    const next = tryBuyForeman(stateRef.current);
+    if (!next) return;
+    playSound('upgrade', stateRef.current.soundOn);
+    setState(next);
+    pushToast({
+      title: 'Contramestre contratado',
+      desc: 'Ele assume as compras repetitivas da taverna. Nível ' + next.foreman + ' de 4.',
+      icon: '/icons/artificer.svg',
+    });
+  };
+
+  const chooseCampaignRule = (ruleId: string | null) => {
+    const next = setPendingCampaignRule(stateRef.current, ruleId);
+    if (!next) return;
+    playSound('click', stateRef.current.soundOn);
+    setState(next);
+  };
+
+  const claimDailyReward = () => {
+    const next = claimDaily(stateRef.current);
+    if (!next) return;
+    playSound('golden', stateRef.current.soundOn);
+    setState(next);
+    pushToast({
+      title: 'Mesa do Dia',
+      desc: '+1 Dado de Artífice e produção x3 por 3 minutos.',
+      icon: '/icons/trophy.svg',
+    });
+  };
+
   const resetSave = () => {
     if (!window.confirm('Apagar todo o progresso e começar do zero? Essa ação não pode ser desfeita.')) return;
     skipSave.current = true;
@@ -910,7 +1297,23 @@ export default function App() {
 
   return (
     <div className="app">
-      <ResourceBar state={state} onOpen={openModal} savedAt={savedAt} />
+      <ResourceBar state={state} onOpen={openModal} savedAt={savedAt} multiTab={multiTab} />
+
+      {nextStep ? (
+        <button
+          type="button"
+          className={`next-step${nextStep.tone === 'warning' ? ' warning' : ''}`}
+          onClick={() => openModal(adviceModal(nextStep))}
+          title={nextStep.text}
+        >
+          <img src="/icons/lute.svg" alt="" className="game-icon" />
+          <span className="next-step-body">
+            <span className="next-step-title">{nextStep.title}</span>
+            <span className="next-step-text">{nextStep.text}</span>
+          </span>
+          <span className="next-step-go">{adviceAction(nextStep)}</span>
+        </button>
+      ) : null}
 
       <div className="layout">
         <ClickerArea
@@ -1014,6 +1417,7 @@ export default function App() {
           onBuyPrestige={buyPrestige}
           onPrestige={doPrestige}
           onOpenPublish={() => setModal('publish')}
+          onChooseRule={chooseCampaignRule}
           onClose={() => setModal(null)}
         />
       ) : null}
@@ -1023,6 +1427,7 @@ export default function App() {
           state={state}
           onPublish={doPublish}
           onOpenEditora={() => setModal('editora')}
+          onBuyForeman={buyForeman}
           onClose={() => setModal(null)}
         />
       ) : null}
@@ -1052,13 +1457,32 @@ export default function App() {
         <StatsModal state={state} onClose={() => setModal(null)} />
       ) : null}
 
+      {modal === 'advisor' ? (
+        <AdvisorModal state={state} onClose={() => setModal(null)} />
+      ) : null}
+
       {modal === 'settings' ? (
         <SettingsModal
           state={state}
           saveText={saveText}
+          cloudStatus={cloudStatus}
           onToggleSound={toggleSound}
           onImport={importSave}
+          onImportUrl={importSaveFromLink}
+          cloudUrl={cloudUrl}
+          cloudConflict={cloudConflict !== null}
+          onResolveCloudConflict={resolveCloudConflict}
+          onConnectCloud={connectCloud}
+          onDisconnectCloud={disconnectCloud}
           onReset={resetSave}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal === 'chronicle' ? (
+        <ChronicleModal
+          state={state}
+          onClaimDaily={claimDailyReward}
           onClose={() => setModal(null)}
         />
       ) : null}

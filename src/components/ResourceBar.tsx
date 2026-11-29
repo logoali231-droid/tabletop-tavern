@@ -1,20 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
 import { GameState, ModalId, ResourceType } from '../types';
-import { getEquippedDie, getGardenSlots, getPlotStatus, getProduction, RESOURCES } from '../utils/game';
+import { getEquippedDie, getGardenSlots, getPlotStatus, getProduction, isDailyComplete, RESOURCES } from '../utils/game';
+import { isAdvisorUnlocked } from '../utils/advisor';
+import { isSystemVisible } from '../utils/unlocks';
 import { formatNumber, formatRate } from '../utils/format';
 
 interface Props {
   state: GameState;
   onOpen: (modal: ModalId) => void;
   savedAt: number;
+  /** Outra aba já gravou neste mesmo save durante a sessão. */
+  multiTab?: boolean;
 }
 
 const ALWAYS_VISIBLE: ResourceType[] = ['players', 'gold'];
 
-export default function ResourceBar({ state, onOpen, savedAt }: Props) {
+export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
+
+  const choose = (modal: ModalId) => {
+    setMoreOpen(false);
+    onOpen(modal);
+  };
+
   const production = getProduction(state);
   const slots = getGardenSlots(state);
   const ready = Array.from({ length: slots }, (_, index) => getPlotStatus(state, index))
     .filter((status) => status?.mature).length;
+  // O selo só chama atenção quando há recompensa esperando resgate.
+  const dailyReady = !state.daily.claimed && isDailyComplete(state);
 
   return (
     <header className="topbar">
@@ -39,84 +70,104 @@ export default function ResourceBar({ state, onOpen, savedAt }: Props) {
       </div>
 
       <div className="topbar-actions">
-        <span className="autosave" key={savedAt} title="O progresso é salvo automaticamente">
-          salvo
-        </span>
-        <button type="button" className="btn btn-ghost" onClick={() => onOpen('studio')}>
-          <img src="/icons/inspiration.svg" alt="" className="game-icon" /> Ideias
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onOpen('garden')}>
-          <img src="/icons/scroll.svg" alt="" className="game-icon" /> Grimório
-          {ready > 0 ? <span className="btn-badge">{ready}</span> : null}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onOpen('minigame')}>
-          <img src="/icons/dice.svg" alt="" className="game-icon" /> Dados
-          <span className="die-tag">{getEquippedDie(state).label}</span>
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => onOpen('artifice')}
-          title={`Dados de Artífice (${state.artificerDice} disponíveis)`}
-          aria-label="Dados de Artífice"
-        >
-          <img src="/icons/artificer.svg" alt="" className="game-icon" />
-          {state.artificerDice > 0 ? (
-            <span className="icon-btn-badge artificer">{state.artificerDice}</span>
+        {multiTab ? (
+          <span
+            className="autosave autosave-warn"
+            title="Outra aba já gravou neste save. Jogue em uma só para uma não sobrescrever a outra."
+          >
+            2 abas
+          </span>
+        ) : (
+          <span className="autosave" key={savedAt} title="O progresso é salvo automaticamente">
+            salvo
+          </span>
+        )}
+        {isSystemVisible(state, 'studio') ? (
+          <button type="button" className="btn btn-ghost" onClick={() => onOpen('studio')}>
+            <img src="/icons/inspiration.svg" alt="" className="game-icon" /> Ideias
+          </button>
+        ) : null}
+        {isSystemVisible(state, 'garden') ? (
+          <button type="button" className="btn btn-ghost" onClick={() => onOpen('garden')}>
+            <img src="/icons/scroll.svg" alt="" className="game-icon" /> Grimório
+            {ready > 0 ? <span className="btn-badge">{ready}</span> : null}
+          </button>
+        ) : null}
+        {isSystemVisible(state, 'dice') ? (
+          <button type="button" className="btn btn-ghost" onClick={() => onOpen('minigame')}>
+            <img src="/icons/dice.svg" alt="" className="game-icon" /> Dados
+            <span className="die-tag">{getEquippedDie(state).label}</span>
+          </button>
+        ) : null}
+        {isSystemVisible(state, 'artifice') ? (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => onOpen('artifice')}
+            title={`Dados de Artífice (${state.artificerDice} disponíveis)`}
+            aria-label="Dados de Artífice"
+          >
+            <img src="/icons/artificer.svg" alt="" className="game-icon" />
+            {state.artificerDice > 0 ? (
+              <span className="icon-btn-badge artificer">{state.artificerDice}</span>
+            ) : null}
+          </button>
+        ) : null}
+        {isAdvisorUnlocked(state) ? (
+          <button
+            type="button"
+            className="icon-btn advisor-btn"
+            onClick={() => onOpen('advisor')}
+            title="Conselheiro: o seu próximo passo"
+            aria-label="Conselheiro"
+          >
+            <img src="/icons/lute.svg" alt="" className="game-icon" />
+          </button>
+        ) : null}
+        <div className="more-wrap" ref={moreRef}>
+          <button
+            type="button"
+            className="btn btn-ghost more-btn"
+            onClick={() => setMoreOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            title="Prestígio, publicar, conquistas e mais"
+          >
+            <span className="more-dots" aria-hidden="true">⋯</span> Mais
+          </button>
+          {moreOpen ? (
+            <div className="more-menu" role="menu">
+              {isSystemVisible(state, 'prestige') ? (
+                <button type="button" role="menuitem" className="more-item danger" onClick={() => choose('prestige')}>
+                  <img src="/icons/fate.svg" alt="" className="game-icon" /> Prestígio
+                </button>
+              ) : null}
+              {isSystemVisible(state, 'publish') ? (
+                <button type="button" role="menuitem" className="more-item" onClick={() => choose('publish')}>
+                  <img src="/icons/crown.svg" alt="" className="game-icon" /> Publicar
+                  {state.legends > 0 ? <span className="more-badge">{formatNumber(state.legends)}</span> : null}
+                </button>
+              ) : null}
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('achievements')}>
+                <img src="/icons/trophy.svg" alt="" className="game-icon" /> Conquistas
+                <span className="more-badge">{state.achievements.length}</span>
+              </button>
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('chronicle')}>
+                <img src="/icons/scroll.svg" alt="" className="game-icon" /> Crônicas
+                {dailyReady ? <span className="more-badge">dia</span> : null}
+              </button>
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('stats')}>
+                <img src="/icons/stats.svg" alt="" className="game-icon" /> Estatísticas
+              </button>
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('help')}>
+                <span className="more-help" aria-hidden="true">?</span> Ajuda e tutorial
+              </button>
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('settings')}>
+                <img src="/icons/gear.svg" alt="" className="game-icon" /> Opções
+              </button>
+            </div>
           ) : null}
-        </button>
-        <button type="button" className="btn btn-danger" onClick={() => onOpen('prestige')}>
-          <img src="/icons/fate.svg" alt="" className="game-icon" /> Prestígio
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => onOpen('publish')}
-          title={`Publicar a Campanha (${state.legends} Lendas)`}
-          aria-label="Publicar a Campanha"
-        >
-          <img src="/icons/crown.svg" alt="" className="game-icon" />
-          {state.legends > 0 ? (
-            <span className="icon-btn-badge legends">{formatNumber(state.legends)}</span>
-          ) : null}
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => onOpen('achievements')}
-          title={`Conquistas (${state.achievements.length})`}
-          aria-label="Conquistas"
-        >
-          <img src="/icons/trophy.svg" alt="" className="game-icon" />
-          <span className="icon-btn-badge">{state.achievements.length}</span>
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => onOpen('stats')}
-          title="Estatísticas"
-          aria-label="Estatísticas"
-        >
-          <img src="/icons/stats.svg" alt="" className="game-icon" />
-        </button>
-        <button
-          type="button"
-          className="icon-btn help-btn"
-          onClick={() => onOpen('help')}
-          title="Ajuda e tutorial"
-          aria-label="Ajuda e tutorial"
-        >
-          <span className="help-mark">?</span>
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => onOpen('settings')}
-          title="Opções"
-          aria-label="Opções"
-        >
-          <img src="/icons/gear.svg" alt="" className="game-icon" />
-        </button>
+        </div>
       </div>
     </header>
   );

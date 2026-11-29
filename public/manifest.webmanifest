@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Tabletop Tavern — Idle RPG",
+  "short_name": "Taverna",
+  "description": "Hospede sessões, construa sua guilda e conquiste o destino neste idle clicker de taverna de RPG.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1a110a",
+  "theme_color": "#1a110a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
