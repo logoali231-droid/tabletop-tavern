@@ -798,7 +798,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         label: 'Desfazer compra',
-        text: 'Compras em lote e o botão Comprar tudo mostram um aviso por 5 segundos com Desfazer. Use se comprou a quantidade errada.',
+        text: 'Compras, vendas em lote e o botão Comprar tudo mostram um aviso por 5 segundos com Desfazer. Use se comprou ou vendeu a quantidade errada.',
       },
     ],
   },

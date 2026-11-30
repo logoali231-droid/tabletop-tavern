@@ -171,6 +171,7 @@ interface GameEvent {
 interface UndoSnapshot {
   state: GameState;
   label: string;
+  kind: 'compra' | 'venda';
   expires: number;
 }
 
@@ -980,9 +981,9 @@ export default function App() {
     }
   };
 
-  const offerUndo = (snapshot: GameState, label: string) => {
+  const offerUndo = (snapshot: GameState, label: string, kind: 'compra' | 'venda' = 'compra') => {
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    setUndo({ state: snapshot, label, expires: Date.now() + 5000 });
+    setUndo({ state: snapshot, label, kind, expires: Date.now() + 5000 });
     undoTimer.current = window.setTimeout(() => setUndo(null), 5000);
   };
 
@@ -991,8 +992,13 @@ export default function App() {
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
     stateRef.current = undo.state;
     setState(undo.state);
+    const kind = undo.kind;
     setUndo(null);
-    pushToast({ title: 'Compra desfeita', desc: 'O saldo e a loja voltaram ao momento anterior.', icon: '/icons/scroll.svg' });
+    pushToast({
+      title: kind === 'venda' ? 'Venda desfeita' : 'Compra desfeita',
+      desc: 'O saldo e a loja voltaram ao momento anterior.',
+      icon: '/icons/scroll.svg',
+    });
   };
 
   const buyBuilding = (id: string, amount: BuyAmount) => {
@@ -1009,9 +1015,16 @@ export default function App() {
   };
 
   const sellBuilding = (id: string, amount: BuyAmount) => {
-    if (!trySellBuilding(stateRef.current, id, amount)) return;
-    playSound('click', stateRef.current.soundOn);
-    setState((previous) => trySellBuilding(previous, id, amount) ?? previous);
+    const before = stateRef.current;
+    const next = trySellBuilding(before, id, amount);
+    if (!next) return;
+    playSound('click', before.soundOn);
+    stateRef.current = next;
+    setState(next);
+    if (amount !== 1) {
+      const building = buildingsData.find((entry) => entry.id === id);
+      offerUndo(before, building ? `${building.name} em lote` : 'venda em lote', 'venda');
+    }
   };
 
   const buyUpgrade = (id: string) => {
@@ -1528,7 +1541,7 @@ export default function App() {
 
       {undo ? (
         <div className="undo-bar" role="status">
-          <span>Compra feita: {undo.label}.</span>
+          <span>{undo.kind === 'venda' ? 'Venda feita' : 'Compra feita'}: {undo.label}.</span>
           <button type="button" className="btn btn-ghost" onClick={undoPurchase}>Desfazer</button>
         </div>
       ) : null}

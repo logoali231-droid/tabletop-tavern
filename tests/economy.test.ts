@@ -6,6 +6,7 @@ import {
   buildingCost,
   bulkCost,
   createInitialState,
+  getWeakestBuildingType,
   maxAffordable,
   sellRefund,
   tryBuyBuilding,
@@ -20,6 +21,15 @@ test('o custo de uma unidade cresce 15% por unidade já comprada', () => {
   assert.equal(buildingCost(base, 0), base);
   assert.equal(buildingCost(100, 0), 100);
   assert.equal(buildingCost(100, 10), Math.floor(100 * COST_GROWTH ** 10));
+});
+
+test('a Mesa Enxuta sugere o tipo de menor contribuição relativa', () => {
+  const state = createInitialState();
+  state.buildings = { ...state.buildings, gameTable: 10, tavern: 1 };
+  const weakest = getWeakestBuildingType(state);
+  assert.equal(weakest?.id, 'gameTable');
+  assert.equal(weakest?.owned, 10);
+  assert.ok((weakest?.share ?? 1) < 0.2);
 });
 
 test('compra em lote cobra a soma exata dos custos individuais', () => {

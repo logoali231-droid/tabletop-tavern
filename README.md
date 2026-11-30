@@ -145,8 +145,8 @@ comparação entre cenários, não como nota de balanceamento absoluta.
   respeita `prefers-reduced-motion` do sistema.
 - Alvos de toque de 44px na loja no celular, swipe entre Construções e
   Melhorias, e o Conselheiro vira um painel lateral recolhível no desktop.
-- Salvar agora, exportar/importar arquivo `.json` e desfazer compras em lote por
-  5 segundos.
+- Salvar agora, exportar/importar arquivo `.json` e desfazer compras ou vendas
+  em lote por 5 segundos.
 
 ## Conquistas-sombra
 
