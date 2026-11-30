@@ -4,6 +4,12 @@ Idle clicker de taverna de RPG: você hospeda sessões, contrata construções, 
 dados, escreve histórias e recomeça a campanha com bênçãos permanentes. É um
 jogo de navegador — roda inteiro no cliente, sem servidor obrigatório.
 
+## Capturas de tela
+
+As capturas usadas para revisar a interface ficam em [`artifacts/`](artifacts/):
+painel do Conselheiro, árvores de pesquisa, colônias, modais e telas estreitas
+(360–432 px).
+
 ## Como rodar
 
 ```bash
