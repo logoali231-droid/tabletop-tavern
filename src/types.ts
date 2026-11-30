@@ -5,7 +5,7 @@ export type BuyAmount = 1 | 10 | 100 | 'max';
 /** Como os números grandes aparecem na interface. */
 export type NumberNotation = 'short' | 'scientific' | 'full';
 
-export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research' | 'advisor' | 'chronicle';
+export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research' | 'advisor' | 'chronicle' | 'daily';
 
 export type Production = Record<ResourceType, number>;
 
@@ -252,6 +252,14 @@ export interface GameState {
   daily: DailyState;
   /** Melhor marca local entre todos os desafios diários, em ms. */
   dailyBestMs: number | null;
+  /** Date.now() da última recompensa diária coletada. */
+  lastDailyReward: number;
+  /** Último dia coletado no ciclo de 7 recompensas (0–7). */
+  dailyStreak: number;
+  /** Missões concluídas; permanentes como as conquistas. */
+  questsCompleted: string[];
+  /** Partidas de dados jogadas na vida; conta para a missão de minigame. */
+  minigamePlays: number;
 }
 
 export interface BuildingData {
@@ -314,6 +322,15 @@ export type AchievementCategory =
   | 'Editora'
   | 'Artífice'
   | 'Sinergias';
+
+export interface QuestData {
+  id: string;
+  name: string;
+  desc: string;
+  req: (state: GameState) => boolean;
+  rewardDesc: string;
+  applyReward: (state: GameState) => void;
+}
 
 export interface AchievementData {
   id: string;

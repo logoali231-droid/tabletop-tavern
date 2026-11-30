@@ -13,6 +13,7 @@ import {
   festivalTiersData,
   gardenHybridsData,
   pantheonData,
+  questsData,
   researchData,
 } from '../data/gameData';
 import { ChronicleEntry, GameState, GardenPlot, Larva, ResearchState } from '../types';
@@ -253,7 +254,8 @@ export function normalizeSave(raw: unknown): GameState | null {
     goldenDiceCollected: finite(parsed.goldenDiceCollected),
     diceRolls: finite(parsed.diceRolls),
     playTime: finite(parsed.playTime),
-    lastSeen: finite(parsed.lastSeen, Date.now()),
+    // Saves do main antigo usavam lastSaved; preserva o ganho offline na migração.
+    lastSeen: finite(parsed.lastSeen, finite(parsed.lastSaved, Date.now())),
     activeBoosts: [],
     garden: gardenRecord(parsed.garden),
     plotsHarvested: finite(parsed.plotsHarvested),
@@ -285,6 +287,11 @@ export function normalizeSave(raw: unknown): GameState | null {
     dailyBestMs: typeof parsed.dailyBestMs === 'number' && Number.isFinite(parsed.dailyBestMs)
       ? Math.max(0, parsed.dailyBestMs)
       : null,
+    lastDailyReward: Math.max(0, finite(parsed.lastDailyReward)),
+    dailyStreak: Math.min(7, Math.max(0, Math.floor(finite(parsed.dailyStreak)))),
+    questsCompleted: stringArray(parsed.questsCompleted)
+      .filter((id) => questsData.some((quest) => quest.id === id)),
+    minigamePlays: Math.max(0, Math.floor(finite(parsed.minigamePlays))),
   };
 
   // Redeem the old 'portal' building id so legacy saves keep their progress.

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BuildingData, BuyAmount, GameState, UpgradeData } from '../types';
+import { BuildingData, BuyAmount, GameState, QuestData, UpgradeData } from '../types';
 import { formatNumber, formatRate } from '../utils/format';
 import {
   MESA_ENXUTA_TYPE_LIMIT,
@@ -15,17 +15,20 @@ import {
   sellRefund,
 } from '../utils/game';
 import { synergyData } from '../data/gameData';
+import QuestTab from './QuestTab';
 
 interface Props {
   state: GameState;
   buildings: BuildingData[];
   upgrades: UpgradeData[];
+  quests: QuestData[];
   buyAmount: BuyAmount;
   onBuyAmountChange: (amount: BuyAmount) => void;
   onBuyBuilding: (id: string, amount: BuyAmount) => void;
   onSellBuilding: (id: string, amount: BuyAmount) => void;
   onBuyUpgrade: (id: string) => void;
   onBuyAllUpgrades: () => void;
+  onClaimQuest: (id: string) => void;
 }
 
 type Mode = 'buy' | 'sell';
@@ -75,14 +78,16 @@ export default function Shop({
   state,
   buildings,
   upgrades,
+  quests,
   buyAmount,
   onBuyAmountChange,
   onBuyBuilding,
   onSellBuilding,
   onBuyUpgrade,
   onBuyAllUpgrades,
+  onClaimQuest,
 }: Props) {
-  const [tab, setTab] = useState<'buildings' | 'upgrades'>('buildings');
+  const [tab, setTab] = useState<'buildings' | 'upgrades' | 'quests'>('buildings');
   const [mode, setMode] = useState<Mode>('buy');
   const [sort, setSort] = useState<'price' | 'roi'>('price');
   const [hover, setHover] = useState<Hover | null>(null);
@@ -96,6 +101,9 @@ export default function Shop({
   const affordableUpgrades = availableUpgrades.filter(
     (upgrade) => state[upgrade.costRes] >= upgrade.cost,
   );
+  const readyQuests = quests.filter(
+    (quest) => quest.req(state) && !state.questsCompleted.includes(quest.id),
+  ).length;
 
   const visibleBuildings: { building: BuildingData; locked: boolean }[] = [];
   let showedLocked = false;
@@ -186,7 +194,11 @@ export default function Shop({
         const dx = touch.clientX - start.x;
         const dy = touch.clientY - start.y;
         if (Math.abs(dx) < 60 || Math.abs(dy) > 45) return;
-        setTab(dx < 0 ? 'upgrades' : 'buildings');
+        const order = ['buildings', 'upgrades', 'quests'] as const;
+        setTab((current) => {
+          const index = order.indexOf(current) + (dx < 0 ? 1 : -1);
+          return order[(index + order.length) % order.length];
+        });
       }}
     >
       <div className="shop-tabs">
@@ -204,6 +216,14 @@ export default function Shop({
         >
           Melhorias
           {availableUpgrades.length > 0 ? <span className="tab-count">{availableUpgrades.length}</span> : null}
+        </button>
+        <button
+          type="button"
+          className={`tab${tab === 'quests' ? ' active' : ''}`}
+          onClick={() => setTab('quests')}
+        >
+          Missões
+          {readyQuests > 0 ? <span className="tab-count">{readyQuests}</span> : null}
         </button>
       </div>
 
@@ -423,6 +443,13 @@ export default function Shop({
               : 'Clique numa construção para comprar. Toque no ⓘ para ver os detalhes.'}
           </p>
         </>
+      ) : tab === 'quests' ? (
+        <div className="shop-scroll">
+          <p className="shop-hint">
+            Missões de entrada, resgatadas à mão. As recompensas valem para a campanha atual.
+          </p>
+          <QuestTab state={state} quests={quests} onClaimQuest={onClaimQuest} />
+        </div>
       ) : (
         <div className="shop-scroll">
           {availableUpgrades.length === 0 ? (

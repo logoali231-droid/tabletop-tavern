@@ -366,6 +366,61 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   letter-spacing: 0.3px;
 }
 
+/* Recompensa diária */
+.daily-reward-btn.ready { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(233, 196, 106, 0.18); }
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.daily-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: #1a110a;
+  opacity: 0.62;
+}
+.daily-card.claimed { border-color: var(--success); background: rgba(42, 157, 143, 0.1); opacity: 1; }
+.daily-card.current { border-color: var(--gold); background: rgba(233, 196, 106, 0.1); opacity: 1; }
+.daily-day { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+.daily-prize { font-weight: 700; color: var(--gold); }
+.daily-state { font-size: 0.68rem; color: var(--text-dim); }
+.daily-card.claimed .daily-state { color: var(--success); }
+.daily-card.current .daily-state { color: var(--text-highlight); }
+.daily-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.daily-wait { flex: 1; margin: 0; color: var(--text-dim); font-size: 0.8rem; }
+
+/* Missões */
+.quest-list { display: flex; flex-direction: column; gap: 8px; }
+.quest-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: #1a110a;
+}
+.quest-card.ready { border-color: var(--gold); background: rgba(233, 196, 106, 0.07); }
+.quest-card.completed { opacity: 0.65; border-color: var(--success); }
+.quest-card .game-icon { width: 28px; height: 28px; }
+.quest-body { flex: 1; min-width: 0; }
+.quest-name { font-weight: 700; color: var(--text-main); }
+.quest-desc { font-size: 0.76rem; color: var(--text-dim); }
+.quest-reward { font-size: 0.72rem; color: var(--gold); margin-top: 3px; }
+.quest-done { color: var(--success); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.quest-locked { color: var(--text-dim); font-size: 0.72rem; white-space: nowrap; }
+.quest-claim { white-space: nowrap; }
+
+@media (max-width: 620px) {
+  .daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quest-card { align-items: flex-start; }
+}
+
 .tab {
   flex: 1;
   padding: 10px 12px;

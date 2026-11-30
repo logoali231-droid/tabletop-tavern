@@ -1,6 +1,6 @@
 import { MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BossEncounter, BuyAmount, GameState, ModalId } from './types';
-import { achievementsData, buildingsData, researchData, upgradesData } from './data/gameData';
+import { achievementsData, buildingsData, questsData, researchData, upgradesData } from './data/gameData';
 import { shadowAchievementsData } from './data/shadowAchievements';
 import { formatNumber, setNumberNotation } from './utils/format';
 import { playSound } from './utils/sound';
@@ -29,6 +29,10 @@ import {
   bossTaunt,
   bossTick,
   claimDaily,
+  claimDailyReward,
+  claimQuest,
+  getDailyRewardStatus,
+  DAILY_REWARDS,
   claimFestivalTier,
   clearPantheonSlot,
   foremanTick,
@@ -120,6 +124,7 @@ import PrestigeTree from './components/PrestigeTree';
 import PublishModal from './components/PublishModal';
 import DiceMinigame from './components/DiceMiniGame';
 import GoldenDice from './components/GoldenDice';
+import DailyReward from './components/DailyReward';
 import BossFight from './components/BossFight';
 import EditoraModal from './components/EditoraModal';
 import ArtificeModal from './components/ArtificeModal';
@@ -1461,7 +1466,7 @@ export default function App() {
     setState(next);
   };
 
-  const claimDailyReward = () => {
+  const claimDailyChallenge = () => {
     const next = claimDaily(stateRef.current);
     if (!next) return;
     playSound('golden', stateRef.current.soundOn);
@@ -1470,6 +1475,38 @@ export default function App() {
       title: 'Mesa do Dia',
       desc: '+1 Dado de Artífice e produção x3 por 3 minutos.',
       icon: '/icons/trophy.svg',
+    });
+  };
+
+  const claimLoginReward = () => {
+    const current = stateRef.current;
+    const status = getDailyRewardStatus(current);
+    const next = claimDailyReward(current);
+    if (!next) return;
+    const reward = DAILY_REWARDS[status.cycleDay - 1];
+    stateRef.current = next;
+    playSound('golden', current.soundOn);
+    setState(next);
+    setModal(null);
+    pushToast({
+      title: `Recompensa diária · dia ${status.cycleDay}`,
+      desc: `+${reward?.label ?? 'recompensa'} na taverna.`,
+      icon: '/icons/gold.svg',
+    });
+  };
+
+  const handleClaimQuest = (id: string) => {
+    const current = stateRef.current;
+    const quest = questsData.find((entry) => entry.id === id);
+    const next = claimQuest(current, id);
+    if (!next || !quest) return;
+    stateRef.current = next;
+    playSound('upgrade', current.soundOn);
+    setState(next);
+    pushToast({
+      title: `Missão concluída: ${quest.name}`,
+      desc: `Recompensa coletada: ${quest.rewardDesc}.`,
+      icon: '/icons/scroll.svg',
     });
   };
 
@@ -1518,12 +1555,14 @@ export default function App() {
           state={state}
           buildings={buildingsData}
           upgrades={upgradesData}
+          quests={questsData}
           buyAmount={buyAmount}
           onBuyAmountChange={setBuyAmount}
           onBuyBuilding={buyBuilding}
           onSellBuilding={sellBuilding}
           onBuyUpgrade={buyUpgrade}
           onBuyAllUpgrades={buyAllUpgrades}
+          onClaimQuest={handleClaimQuest}
         />
       </div>
 
@@ -1693,7 +1732,15 @@ export default function App() {
         <ChronicleModal
           state={state}
           recentEvents={eventLog}
-          onClaimDaily={claimDailyReward}
+          onClaimDaily={claimDailyChallenge}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {modal === 'daily' ? (
+        <DailyReward
+          state={state}
+          onClaim={claimLoginReward}
           onClose={() => setModal(null)}
         />
       ) : null}

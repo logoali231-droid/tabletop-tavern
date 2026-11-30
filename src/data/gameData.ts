@@ -13,6 +13,7 @@ import {
   GoldenEffect,
   ResearchData,
   PrestigeUpgradeData,
+  QuestData,
   ResourceType,
   SeedData,
   EditorialUpgradeData,
@@ -2528,3 +2529,47 @@ export const bossAffixLabels: Record<BossAffix, { name: string; desc: string }> 
   regenerating: { name: 'Regenerador', desc: 'Recupera 1% do HP por segundo.' },
   swift: { name: 'Acelerado', desc: 'O relógio corre 30% mais rápido.' },
 };
+
+/** Missões de entrada, resgatadas à mão na aba Missões da loja. */
+export const questsData: QuestData[] = [
+  {
+    id: 'q_click50',
+    name: 'Primeiros Passos',
+    desc: 'Hospede 50 sessões.',
+    req: (s) => s.clicks >= 50,
+    rewardDesc: '1.000 jogadores',
+    applyReward: (s) => { s.players += 1000; s.playersEarned += 1000; },
+  },
+  {
+    id: 'q_buyTables',
+    name: 'Mobiliando a Taverna',
+    desc: 'Compre 10 Mesas de Jogo.',
+    req: (s) => (s.buildings.gameTable ?? 0) >= 10,
+    rewardDesc: '10 dados',
+    applyReward: (s) => { s.dice += 10; s.diceEarned += 10; },
+  },
+  {
+    id: 'q_minigame',
+    name: 'Sorte de Iniciante',
+    desc: 'Jogue o minijogo de Dados 3 vezes.',
+    req: (s) => s.minigamePlays >= 3,
+    rewardDesc: '2 inspiração',
+    applyReward: (s) => { s.inspiration += 2; s.inspirationEarned += 2; },
+  },
+  {
+    id: 'q_firstGold',
+    name: 'Lucrando com a Diversão',
+    desc: 'Acumule 1.000 de Ouro.',
+    req: (s) => s.gold >= 1000,
+    rewardDesc: '5.000 jogadores',
+    applyReward: (s) => { s.players += 5000; s.playersEarned += 5000; },
+  },
+  {
+    id: 'q_destiny',
+    name: 'O Chamado do Destino',
+    desc: 'Alcance 100.000 jogadores ganhos no total.',
+    req: (s) => s.playersEarned >= 100000,
+    rewardDesc: '1 Destino',
+    applyReward: (s) => { s.fate += 1; s.fateEarned += 1; },
+  },
+];

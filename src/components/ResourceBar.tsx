@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameState, ModalId, ResourceType } from '../types';
-import { getEquippedDie, getGardenSlots, getPlotStatus, getProduction, isDailyComplete, RESOURCES } from '../utils/game';
+import {
+  getDailyRewardStatus,
+  getEquippedDie,
+  getGardenSlots,
+  getPlotStatus,
+  getProduction,
+  isDailyComplete,
+  RESOURCES,
+} from '../utils/game';
 import { isAdvisorUnlocked } from '../utils/advisor';
 import { isSystemVisible } from '../utils/unlocks';
 import { formatNumber, formatRate } from '../utils/format';
@@ -46,6 +54,7 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
     .filter((status) => status?.mature).length;
   // O selo só chama atenção quando há recompensa esperando resgate.
   const dailyReady = !state.daily.claimed && isDailyComplete(state);
+  const dailyReward = getDailyRewardStatus(state);
   const savedAgo = Math.max(0, Math.round((Date.now() - savedAt) / 1000));
 
   return (
@@ -125,6 +134,18 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
             <img src="/icons/lute.svg" alt="" className="game-icon" />
           </button>
         ) : null}
+        <button
+          type="button"
+          className={`icon-btn daily-reward-btn${dailyReward.canClaim ? ' ready' : ''}`}
+          onClick={() => onOpen('daily')}
+          title={dailyReward.canClaim
+            ? `Recompensa diária pronta: dia ${dailyReward.cycleDay}`
+            : `Recompensa diária: ciclo ${dailyReward.claimedDays}/7`}
+          aria-label="Recompensa diária"
+        >
+          <img src="/icons/gold.svg" alt="" className="game-icon" />
+          {dailyReward.canClaim ? <span className="icon-btn-badge">!</span> : null}
+        </button>
         <div className="more-wrap" ref={moreRef}>
           <button
             type="button"
@@ -149,6 +170,12 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
                   {state.legends > 0 ? <span className="more-badge">{formatNumber(state.legends)}</span> : null}
                 </button>
               ) : null}
+              <button type="button" role="menuitem" className="more-item" onClick={() => choose('daily')}>
+                <img src="/icons/gold.svg" alt="" className="game-icon" /> Recompensa diária
+                {dailyReward.canClaim
+                  ? <span className="more-badge">novo</span>
+                  : <span className="more-badge">{dailyReward.claimedDays}/7</span>}
+              </button>
               <button type="button" role="menuitem" className="more-item" onClick={() => choose('achievements')}>
                 <img src="/icons/trophy.svg" alt="" className="game-icon" /> Conquistas
                 <span className="more-badge">{state.achievements.length}</span>

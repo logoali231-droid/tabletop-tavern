@@ -48,6 +48,8 @@ botão só quando o marco de entrada é alcançado, e um aviso conta o que ele f
 | Editora | a primeira saga publicada |
 | Conselheiro | a primeira campanha concluída (é recompensa de prestígio) |
 | Taverna Insaciável (larvas) | bênção Centro de Pesquisa comprada com Destino + pesquisa Fome Coletiva |
+| Recompensa diária | desde o começo, no ícone da moeda no topo |
+| Missões | desde o começo, na aba Missões da loja |
 | Conquistas, Crônicas, Ajuda, Opções | desde o começo, no menu `⋯ Mais` |
 
 O Conselheiro e as larvas não caem do céu: os dois são pagos com prestígio. O
@@ -62,6 +64,10 @@ O laço principal é: clicar para ganhar jogadores → comprar construções e
 melhorias → juntar ouro, dados e inspiração → cumprir Mesas ao Vivo (chefes) →
 **prestígio** (recomeça a corrida, guarda bênçãos e Destino) → **publicar**
 (10 campanhas viram Lendas e pontos de Editora, a segunda camada de reset).
+
+Fora da corrida, a recompensa diária paga um recurso por dia num ciclo de sete
+(o sétimo dá 1 Destino) e a aba Missões da loja paga objetivos de entrada uma
+única vez. Os dois sobrevivem a resets e a saves antigos.
 
 ## Estrutura
 

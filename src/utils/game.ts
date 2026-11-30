@@ -14,6 +14,7 @@ import {
   hybridRecipes,
   goldenEffects,
   prestigeUpgradesData,
+  questsData,
   researchData,
   studioData,
   synergyData,
@@ -56,6 +57,19 @@ export const COST_GROWTH = 1.15;
 export const ACHIEVEMENT_BONUS = 0.02;
 export const SELL_REFUND = 0.5;
 export const DICE_ROLL_COST = 10;
+export const DAILY_REWARD_INTERVAL_MS = 24 * 60 * 60 * 1000;
+export const DAILY_REWARD_CYCLE = 7;
+
+/** Recompensas do ciclo diário; o dia 7 fecha o ciclo e volta ao 1. */
+export const DAILY_REWARDS: { day: number; label: string; resource: ResourceType; amount: number }[] = [
+  { day: 1, label: '500 jogadores', resource: 'players', amount: 500 },
+  { day: 2, label: '50 ouro', resource: 'gold', amount: 50 },
+  { day: 3, label: '10 dados', resource: 'dice', amount: 10 },
+  { day: 4, label: '2 inspiração', resource: 'inspiration', amount: 2 },
+  { day: 5, label: '5.000 jogadores', resource: 'players', amount: 5000 },
+  { day: 6, label: '500 ouro', resource: 'gold', amount: 500 },
+  { day: 7, label: '1 Destino', resource: 'fate', amount: 1 },
+];
 /** Rolling with advantage costs this much more, unless the blessing makes it free. */
 export const ADVANTAGE_COST_MULT = 2.5;
 export const GARDEN_MAX_SLOTS = 9;
@@ -298,7 +312,69 @@ export function createInitialState(): GameState {
     chronicle: [],
     daily: { date: dailyKey(), clicks: 0, bosses: 0, harvests: 0, startedAt: null, bestMs: null, claimed: false },
     dailyBestMs: null,
+    lastDailyReward: 0,
+    dailyStreak: 0,
+    questsCompleted: [],
+    minigamePlays: 0,
   };
+}
+
+export interface DailyRewardStatus {
+  canClaim: boolean;
+  /** Dia do ciclo que será pago agora (1–7). */
+  cycleDay: number;
+  /** Dias já coletados no ciclo atual, para a interface. */
+  claimedDays: number;
+  /** Tempo até a próxima recompensa; 0 quando já pode coletar. */
+  nextInMs: number;
+}
+
+/**
+ * O ciclo diário é independente do desafio do dia. Perder mais de 48h zera a
+ * sequência; depois do dia 7, o próximo resgate recomeça no dia 1.
+ */
+export function getDailyRewardStatus(state: GameState, now = Date.now()): DailyRewardStatus {
+  const since = state.lastDailyReward > 0 ? Math.max(0, now - state.lastDailyReward) : Infinity;
+  const expired = state.lastDailyReward > 0 && since > DAILY_REWARD_INTERVAL_MS * 2;
+  const streak = expired ? 0 : Math.min(DAILY_REWARD_CYCLE, Math.max(0, state.dailyStreak));
+  const canClaim = since >= DAILY_REWARD_INTERVAL_MS;
+  const wrapped = streak >= DAILY_REWARD_CYCLE;
+  const cycleDay = wrapped ? 1 : streak + 1;
+  // Depois do dia 7, o ciclo só "vira" quando o próximo resgate fica pronto.
+  const claimedDays = wrapped ? (canClaim ? 0 : DAILY_REWARD_CYCLE) : streak;
+  return {
+    canClaim,
+    cycleDay,
+    claimedDays,
+    nextInMs: canClaim ? 0 : DAILY_REWARD_INTERVAL_MS - since,
+  };
+}
+
+/** Coleta a recompensa do dia; devolve null quando ainda não está pronta. */
+export function claimDailyReward(state: GameState, now = Date.now()): GameState | null {
+  const status = getDailyRewardStatus(state, now);
+  if (!status.canClaim) return null;
+  const reward = DAILY_REWARDS[status.cycleDay - 1];
+  if (!reward) return null;
+  const next: GameState = {
+    ...state,
+    lastDailyReward: now,
+    dailyStreak: status.cycleDay,
+  };
+  addResource(next, reward.resource, reward.amount);
+  return applyAchievements(next);
+}
+
+/** Missões são resgatadas à mão e ficam concluídas para sempre. */
+export function claimQuest(state: GameState, id: string): GameState | null {
+  const quest = questsData.find((entry) => entry.id === id);
+  if (!quest || !quest.req(state) || state.questsCompleted.includes(id)) return null;
+  const next: GameState = {
+    ...state,
+    questsCompleted: [...state.questsCompleted, id],
+  };
+  quest.applyReward(next);
+  return applyAchievements(next);
 }
 
 export function hasBlessing(state: GameState, id: string): boolean {
@@ -971,6 +1047,10 @@ export function prestigeReset(state: GameState): GameState {
     chronicle: [...state.chronicle],
     daily: state.daily,
     dailyBestMs: state.dailyBestMs,
+    lastDailyReward: state.lastDailyReward,
+    dailyStreak: state.dailyStreak,
+    questsCompleted: [...state.questsCompleted],
+    minigamePlays: state.minigamePlays,
     lastSeen: Date.now(),
   };
   for (const id of next.prestigeUpgradesBought) {
@@ -1056,6 +1136,10 @@ export function publishReset(state: GameState): GameState {
     chronicle: [...state.chronicle],
     daily: state.daily,
     dailyBestMs: state.dailyBestMs,
+    lastDailyReward: state.lastDailyReward,
+    dailyStreak: state.dailyStreak,
+    questsCompleted: [...state.questsCompleted],
+    minigamePlays: state.minigamePlays,
     lastSeen: Date.now(),
   };
   const published = logChronicle(
@@ -1190,7 +1274,11 @@ export function diceRollMessage(result: number, goldReward: number): string {
 
 /** Applies a D20 outcome. The dice were already paid for when the roll started. */
 export function applyDiceRoll(state: GameState, result: number, goldReward: number): GameState {
-  const next: GameState = { ...state, diceRolls: state.diceRolls + 1 };
+  const next: GameState = {
+    ...state,
+    diceRolls: state.diceRolls + 1,
+    minigamePlays: state.minigamePlays + 1,
+  };
   const duration = getBoostDurationMult(state);
   if (result === 20) {
     addResource(next, 'fate', 1);

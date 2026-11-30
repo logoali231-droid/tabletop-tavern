@@ -166,6 +166,30 @@ export const helpSections: HelpSection[] = [
     ],
   },
   {
+    id: 'diario',
+    title: 'Diário, missões e volta',
+    icon: '/icons/gold.svg',
+    group: 'inicio',
+    unlock: 'Visível desde o começo, no ícone da moeda e na aba Missões da loja.',
+    items: [
+      {
+        label: 'Recompensa diária',
+        text: 'O ícone da moeda no topo abre o ciclo de sete dias. Cada dia paga um recurso diferente; o sétimo paga 1 Destino. O resgate fica disponível a cada 24h.',
+        example: 'Voltar em dois dias seguidos não perde a sequência; ficar mais de 48h fora recomeça no dia 1.',
+      },
+      {
+        label: 'Missões de entrada',
+        text: 'A aba Missões da loja mostra objetivos simples, como hospedar 50 sessões ou comprar 10 Mesas. Quando o objetivo fica pronto, o botão Coletar paga a recompensa uma única vez.',
+        example: 'Sorte de Iniciante pede 3 rolagens no D20 e paga 2 inspiração.',
+      },
+      {
+        label: 'Voltar depois',
+        text: 'Ao abrir o jogo, a taverna paga a produção do tempo em que ficou fechada, com um limite e uma eficiência que as bênçãos de prestígio melhoram. O relatório mostra o que entrou.',
+        example: 'Sem bênçãos, o ganho offline é limitado a 8h e paga metade da produção; Dream Tavern melhora isso.',
+      },
+    ],
+  },
+  {
     id: 'recursos',
     title: 'Os cinco recursos',
     icon: '/icons/players.svg',
