@@ -119,7 +119,7 @@ export default function ResearchModal({ state, onStart, onClose }: Props) {
         <div className="research-larvae">
           <div className="research-larvae-head">
             <img src="/icons/larva.svg" alt="" />
-            <h3>A Taverna Faminta</h3>
+            <h3>A Taverna Insaciável</h3>
             <span className="research-larvae-count">
               {state.larvae.length}/{LARVA_MAX} larvas
             </span>
@@ -141,10 +141,10 @@ export default function ResearchModal({ state, onStart, onClose }: Props) {
       ) : (
         <p className="research-hint">
           {doneCount === 0
-            ? 'O primeiro projeto abre assim que o Centro for comprado. A linha termina em Uma Só Mente.'
+            ? 'O primeiro projeto abre assim que o Centro for comprado. A linha termina em Fome Coletiva.'
             : doneCount >= researchData.length
-              ? 'Linha concluída. A Taverna Faminta está solta.'
-              : 'Cada projeto precisa terminar antes do próximo aparecer — como os upgrades do Grandmapocalypse.'}
+              ? 'Linha concluída. A Taverna Insaciável está solta.'
+              : 'Cada projeto precisa terminar antes do próximo aparecer — a fome não aceita atalhos.'}
         </p>
       )}
     </Modal>

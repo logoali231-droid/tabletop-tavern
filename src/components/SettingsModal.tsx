@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { GameState } from '../types';
+import { useRef, useState } from 'react';
+import { GameState, NumberNotation } from '../types';
 import Modal from './Modal';
 
 interface Props {
@@ -9,7 +9,12 @@ interface Props {
   cloudUrl?: string;
   cloudConflict?: boolean;
   onResolveCloudConflict?: (choice: 'cloud' | 'local') => void;
+  savedAt: number;
+  onSaveNow: () => void;
   onToggleSound: () => void;
+  onSetNotation: (notation: NumberNotation) => void;
+  onToggleHighContrast: () => void;
+  onToggleReducedMotion: () => void;
   onImport: (raw: string) => string | null;
   onImportUrl: (url: string) => Promise<string | null>;
   onConnectCloud: () => Promise<string | null>;
@@ -25,7 +30,12 @@ export default function SettingsModal({
   cloudUrl,
   cloudConflict,
   onResolveCloudConflict,
+  savedAt,
+  onSaveNow,
   onToggleSound,
+  onSetNotation,
+  onToggleHighContrast,
+  onToggleReducedMotion,
   onImport,
   onImportUrl,
   onConnectCloud,
@@ -39,6 +49,9 @@ export default function SettingsModal({
   const [copied, setCopied] = useState(false);
   const [urlCopied, setUrlCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const savedAgo = Math.max(0, Math.round((Date.now() - savedAt) / 1000));
 
   const copySave = async () => {
     try {
@@ -64,6 +77,18 @@ export default function SettingsModal({
   const doImport = () => {
     const problem = onImport(importText.trim());
     if (problem) setError(problem);
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    try {
+      const text = await file.text();
+      const problem = onImport(text.trim());
+      if (problem) setError(problem);
+    } catch {
+      setError('Não foi possível ler o arquivo.');
+    }
   };
 
   const doImportUrl = async () => {
@@ -113,6 +138,69 @@ export default function SettingsModal({
         </div>
 
         <div className="setting-block">
+          <h3>Exibição</h3>
+          <p className="setting-desc">
+            Números grandes podem aparecer abreviados (1,2M), em notação científica (1.2e6)
+            ou por extenso (1.200.000). A escolha vale para todo o jogo.
+          </p>
+          <label className="setting-field">
+            <span>Formato dos números</span>
+            <select
+              className="setting-select"
+              value={state.notation}
+              onChange={(event) => onSetNotation(event.target.value as NumberNotation)}
+            >
+              <option value="short">Abreviado (1,2M)</option>
+              <option value="scientific">Científico (1.2e6)</option>
+              <option value="full">Completo (1.200.000)</option>
+            </select>
+          </label>
+          <div className="setting-row">
+            <div>
+              <div className="setting-name">Alto contraste</div>
+              <div className="setting-desc">Reforça bordas e textos para leitura em telas escuras.</div>
+            </div>
+            <button
+              type="button"
+              className={`switch${state.highContrast ? ' on' : ''}`}
+              onClick={onToggleHighContrast}
+              aria-pressed={state.highContrast}
+              aria-label="Alternar alto contraste"
+            >
+              <span className="switch-knob" />
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-name">Reduzir movimento</div>
+              <div className="setting-desc">Desliga animações de partículas, modais e transições.</div>
+            </div>
+            <button
+              type="button"
+              className={`switch${state.reducedMotion ? ' on' : ''}`}
+              onClick={onToggleReducedMotion}
+              aria-pressed={state.reducedMotion}
+              aria-label="Alternar redução de movimento"
+            >
+              <span className="switch-knob" />
+            </button>
+          </div>
+        </div>
+
+        <div className="setting-block">
+          <h3>Save deste navegador</h3>
+          <p className="setting-desc">
+            O jogo grava sozinho a cada 2 segundos. Última gravação:{' '}
+            {savedAgo <= 2 ? 'agora mesmo' : `há ${savedAgo}s`}.
+          </p>
+          <div className="setting-actions">
+            <button type="button" className="btn btn-primary" onClick={onSaveNow}>
+              Salvar agora
+            </button>
+          </div>
+        </div>
+
+        <div className="setting-block">
           <h3>Exportar save</h3>
           <p className="setting-desc">
             Copie o texto abaixo ou baixe o arquivo para guardar sua taverna em outro navegador.
@@ -137,8 +225,18 @@ export default function SettingsModal({
           />
           <div className="setting-actions">
             <button type="button" className="btn btn-primary" onClick={doImport} disabled={!importText.trim()}>
-              Importar
+              Importar texto
             </button>
+            <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
+              Escolher arquivo .json
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(event) => void importFile(event.target.files?.[0])}
+            />
           </div>
         </div>
 

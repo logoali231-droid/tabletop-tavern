@@ -7,19 +7,25 @@ import Modal from './Modal';
 interface Props {
   state: GameState;
   onBuy: (id: string) => void;
+  onTutorial: () => void;
   onClose: () => void;
 }
 
-export default function StudioModal({ state, onBuy, onClose }: Props) {
+export default function StudioModal({ state, onBuy, onTutorial, onClose }: Props) {
   const totalLevels = studioData.reduce((sum, upgrade) => sum + getStudioLevel(state, upgrade.id), 0);
 
   return (
     <Modal title="Estúdio de Ideias" icon="/icons/inspiration.svg" size="wide" onClose={onClose}>
-      <p className="modal-lead">
-        Gaste <strong>inspiração</strong> em manuscritos permanentes. Cada nível vale para sempre,
-        sobrevive a novas campanhas e não tem limite — quanto mais ideias você junta, mais fundo dá
-        para cavar.
-      </p>
+      <div className="modal-lead-row">
+        <p className="modal-lead">
+          Gaste <strong>inspiração</strong> em manuscritos permanentes. Cada nível vale para sempre,
+          sobrevive a novas campanhas e não tem limite — quanto mais ideias você junta, mais fundo dá
+          para cavar.
+        </p>
+        <button type="button" className="btn btn-ghost garden-tutorial" onClick={onTutorial}>
+          Tutorial
+        </button>
+      </div>
 
       <div className="garden-stats">
         <div className="garden-stat">

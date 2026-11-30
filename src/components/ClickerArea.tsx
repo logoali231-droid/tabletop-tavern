@@ -1,4 +1,4 @@
-import { MouseEvent } from 'react';
+import { MouseEvent, useRef, useState } from 'react';
 import { GameState, ModalId } from '../types';
 import {
   LARVA_PAYOUT,
@@ -7,6 +7,7 @@ import {
   getFestival,
   getLarvaDrain,
   getLarvaStored,
+  getNextFatePlayers,
   getPantheonBonus,
   getProduction,
   getResearchStatus,
@@ -14,7 +15,7 @@ import {
   isTavernHungry,
 } from '../utils/game';
 import { researchData } from '../data/gameData';
-import { formatNumber, formatRate } from '../utils/format';
+import { formatNumber, formatRate, formatTime } from '../utils/format';
 import { isSystemVisible } from '../utils/unlocks';
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
 }
 
 export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Props) {
+  const [pulsing, setPulsing] = useState(false);
+  const pulseTimer = useRef<number | null>(null);
   const production = getProduction(state);
   const clickValue = getClickValue(state);
   const familiar = getFamiliarProgress(state);
@@ -37,6 +40,8 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
   const showPantheon = isSystemVisible(state, 'pantheon');
   const showResearch = isResearchUnlocked(state);
   const monthShort = new Date().toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  const missingFate = Math.max(0, getNextFatePlayers(state) - state.playersEarned);
+  const fateEta = production.players > 0 ? missingFate / production.players : null;
 
   return (
     <section className="panel clicker">
@@ -59,7 +64,16 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
         )}
       </div>
 
-      <button type="button" className="tavern-button" onClick={onClick}>
+      <button
+        type="button"
+        className={`tavern-button${pulsing ? ' pulse' : ''}`}
+        onClick={(event) => {
+          onClick(event);
+          setPulsing(true);
+          if (pulseTimer.current) window.clearTimeout(pulseTimer.current);
+          pulseTimer.current = window.setTimeout(() => setPulsing(false), 180);
+        }}
+      >
         <img src="/icons/table.svg" alt="" className="tavern-button-icon" />
         <span className="tavern-button-label">Hospedar Sessão</span>
         <span className="tavern-button-sub">+{formatNumber(clickValue)} jogadores</span>
@@ -69,7 +83,7 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
         <div className={`larva-den${state.larvae.length === 0 ? ' empty' : ''}`}>
           <div className="larva-den-head">
             <img src="/icons/larva.svg" alt="" className="larva-den-icon" />
-            <span className="larva-den-title">A Taverna Faminta</span>
+            <span className="larva-den-title">A Taverna Insaciável</span>
             <span className="larva-den-drain">
               {state.larvae.length > 0
                 ? `−${Math.round(getLarvaDrain(state) * 100)}% jogadores`
@@ -172,6 +186,14 @@ export default function ClickerArea({ state, onClick, onOpen, onPopLarva }: Prop
         <div className="meta-item">
           <span className="meta-label">Fama das conquistas</span>
           <span className="meta-value">+{(state.achievements.length * 2)}%</span>
+        </div>
+        <div className="meta-item">
+          <span className="meta-label">Próximo Destino</span>
+          <span className="meta-value">
+            {missingFate <= 0
+              ? 'pronto'
+              : fateEta !== null ? `~${formatTime(fateEta)}` : formatNumber(missingFate)}
+          </span>
         </div>
       </div>
     </section>

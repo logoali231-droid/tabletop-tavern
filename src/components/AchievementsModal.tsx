@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AchievementCategory, GameState } from '../types';
 import { achievementsData } from '../data/gameData';
+import { shadowAchievementsData } from '../data/shadowAchievements';
 import { getFameBonus, hasBlessing } from '../utils/game';
 import Modal from './Modal';
 
@@ -9,7 +10,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = 'Tudo' | AchievementCategory;
+type Tab = 'Tudo' | AchievementCategory | 'Sombra';
 
 const TABS: Tab[] = ['Tudo', 'Geral', 'Construções', 'Prestígio', 'Editora', 'Artífice', 'Grimório', 'Dados', 'Estúdio'];
 
@@ -20,6 +21,7 @@ function normalize(text: string) {
 
 export default function AchievementsModal({ state, onClose }: Props) {
   const unlocked = useMemo(() => new Set(state.achievements), [state.achievements]);
+  const shadowUnlocked = useMemo(() => new Set(state.shadowAchievements), [state.shadowAchievements]);
   const [tab, setTab] = useState<Tab>('Tudo');
   const [query, setQuery] = useState('');
   const [onlyLocked, setOnlyLocked] = useState(false);
@@ -48,6 +50,14 @@ export default function AchievementsModal({ state, onClose }: Props) {
       || normalize(`${achievement.name} ${achievement.desc}`).includes(search))
     .filter((achievement) => !onlyLocked || !unlocked.has(achievement.id))
     .sort((a, b) => Number(unlocked.has(b.id)) - Number(unlocked.has(a.id)));
+
+  const visibleShadows = shadowAchievementsData
+    .filter((achievement) => !search
+      || normalize(`${achievement.name} ${achievement.desc}`).includes(search))
+    .filter((achievement) => !onlyLocked || !shadowUnlocked.has(achievement.id))
+    .sort((a, b) => Number(shadowUnlocked.has(b.id)) - Number(shadowUnlocked.has(a.id)));
+
+  const tabs: Tab[] = state.shadowAchievements.length > 0 ? [...TABS, 'Sombra'] : TABS;
 
   return (
     <Modal title="Conquistas" icon="/icons/trophy.svg" size="wide" onClose={onClose}>
@@ -83,10 +93,12 @@ export default function AchievementsModal({ state, onClose }: Props) {
       </div>
 
       <div className="ach-tabs">
-        {TABS.map((entry) => {
+        {tabs.map((entry) => {
           const count = entry === 'Tudo'
             ? { total, unlocked: state.achievements.length }
-            : counts.get(entry) ?? { total: 0, unlocked: 0 };
+            : entry === 'Sombra'
+              ? { total: shadowAchievementsData.length, unlocked: state.shadowAchievements.length }
+              : counts.get(entry) ?? { total: 0, unlocked: 0 };
           if (entry !== 'Tudo' && count.total === 0) return null;
           return (
             <button
@@ -102,7 +114,35 @@ export default function AchievementsModal({ state, onClose }: Props) {
         })}
       </div>
 
-      {visible.length === 0 ? (
+      {tab === 'Sombra' ? (
+        <>
+          <p className="modal-lead">
+            Conquistas-sombra não dão fama: são segredos para quem joga de um jeito estranho.
+            As bloqueadas ficam como "???" até acontecerem.
+          </p>
+          {visibleShadows.length === 0 ? (
+            <p className="ach-empty">Nenhuma conquista-sombra com esse filtro.</p>
+          ) : (
+            <div className="ach-grid">
+              {visibleShadows.map((achievement) => {
+                const isUnlocked = shadowUnlocked.has(achievement.id);
+                return (
+                  <div key={achievement.id} className={`ach-card shadow${isUnlocked ? ' unlocked' : ''}`}>
+                    <img src={achievement.icon} alt="" className="ach-icon" />
+                    <div className="ach-text">
+                      <div className="ach-name">{isUnlocked ? achievement.name : '???'}</div>
+                      <div className="ach-desc">
+                        {isUnlocked ? achievement.desc : 'Uma conquista-sombra. Continue jogando para descobrir.'}
+                      </div>
+                    </div>
+                    <span className="ach-state">{isUnlocked ? '✓' : '?'}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : visible.length === 0 ? (
         <p className="ach-empty">Nenhuma conquista com esse filtro.</p>
       ) : (
         <div className="ach-grid">

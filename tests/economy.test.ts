@@ -72,20 +72,20 @@ test('trySellBuilding devolve metade e zera as unidades vendidas', () => {
   assert.equal(next[resource], sellRefund(base, 5, 5));
 });
 
-test('regra Mesa Enxuta bloqueia o sexto tipo de construção', () => {
-  const types = buildingsData.slice(0, 6);
+test('regra Mesa Enxuta bloqueia o sétimo tipo de construção', () => {
+  const types = buildingsData.slice(0, 7);
   const owned: Record<string, number> = {};
-  for (const entry of types.slice(0, 5)) owned[entry.id] = 1;
+  for (const entry of types.slice(0, 6)) owned[entry.id] = 1;
   const state = {
     ...createInitialState(),
     activeRule: 'fiveBuildings',
     buildings: owned,
   };
+  const seventh = types[6];
+  state[seventh.costRes] = 1_000_000;
+  assert.equal(tryBuyBuilding(state, seventh.id, 1), null, 'o sétimo tipo deveria ser recusado');
+  // Comprar mais de um tipo já aberto continua permitido.
   const sixth = types[5];
   state[sixth.costRes] = 1_000_000;
-  assert.equal(tryBuyBuilding(state, sixth.id, 1), null, 'o sexto tipo deveria ser recusado');
-  // Comprar mais de um tipo já aberto continua permitido.
-  const fifth = types[4];
-  state[fifth.costRes] = 1_000_000;
-  assert.ok(tryBuyBuilding(state, fifth.id, 1));
+  assert.ok(tryBuyBuilding(state, sixth.id, 1));
 });

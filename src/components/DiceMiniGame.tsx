@@ -15,10 +15,11 @@ interface Props {
   state: GameState;
   onSpin: (withAdvantage: boolean) => { result: number; message: string } | null;
   onEquip: (id: string) => void;
+  onTutorial: () => void;
   onClose: () => void;
 }
 
-export default function DiceMiniGame({ state, onSpin, onEquip, onClose }: Props) {
+export default function DiceMiniGame({ state, onSpin, onEquip, onTutorial, onClose }: Props) {
   const [rolling, setRolling] = useState(false);
   const [face, setFace] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -70,12 +71,17 @@ export default function DiceMiniGame({ state, onSpin, onEquip, onClose }: Props)
 
   return (
     <Modal title="Mesa de Dados" icon="/icons/dice.svg" size="wide" onClose={onClose}>
-      <p className="modal-lead">
-        Teste sua sorte com o Destino. Uma rolagem custa <strong>{rollCost} dados</strong> (o valor
-        cresce com os dados que você já ganhou); com vantagem você rola dois d20 e usa o melhor por{' '}
-        <strong>{advantageCost} dados</strong>. O dado equipado muda o poder de clique, a faixa de
-        crítico e a frequência dos Dados Dourados.
-      </p>
+      <div className="modal-lead-row">
+        <p className="modal-lead">
+          Teste sua sorte com o Destino. Uma rolagem custa <strong>{rollCost} dados</strong> (o valor
+          cresce com os dados que você já ganhou); com vantagem você rola dois d20 e usa o melhor por{' '}
+          <strong>{advantageCost} dados</strong>. O dado equipado muda o poder de clique, a faixa de
+          crítico e a frequência dos Dados Dourados.
+        </p>
+        <button type="button" className="btn btn-ghost garden-tutorial" onClick={onTutorial}>
+          Tutorial
+        </button>
+      </div>
 
       <div className="dice-stage">
         <div className={`dice-face${faceClass}${rolling ? ' rolling' : ''}`}>

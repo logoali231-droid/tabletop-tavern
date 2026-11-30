@@ -5,8 +5,16 @@ import Modal from './Modal';
 import { formatNumber, formatTime } from '../utils/format';
 import { achievementsData } from '../data/gameData';
 
+interface RecentEvent {
+  id: number;
+  at: number;
+  icon: string;
+  text: string;
+}
+
 interface Props {
   state: GameState;
+  recentEvents: RecentEvent[];
   onClaimDaily: () => void;
   onClose: () => void;
 }
@@ -78,7 +86,7 @@ function drawCard(canvas: HTMLCanvasElement, state: GameState): void {
   ctx.fillText('tabletop-tavern', CARD_WIDTH - 300, 540);
 }
 
-export default function ChronicleModal({ state, onClaimDaily, onClose }: Props) {
+export default function ChronicleModal({ state, recentEvents, onClaimDaily, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [notice, setNotice] = useState('');
   const challenge = getDailyChallenge();
@@ -156,6 +164,27 @@ export default function ChronicleModal({ state, onClaimDaily, onClose }: Props) 
             {claimed ? 'Recompensa já resgatada' : complete ? 'Resgatar: +1 Dado de Artífice' : 'Meta do dia pendente'}
           </button>
         </div>
+      </section>
+
+      <section className="chronicle-section">
+        <h3 className="prestige-heading">Aconteceu agora</h3>
+        {recentEvents.length === 0 ? (
+          <p className="modal-lead">
+            Nada de especial nesta sessão ainda. Dados Dourados, Mesas ao Vivo e goblins aparecem aqui.
+          </p>
+        ) : (
+          <ul className="chronicle-list recent-events">
+            {recentEvents.map((entry) => (
+              <li className="chronicle-entry" key={entry.id}>
+                <img src={entry.icon} alt="" className="game-icon" />
+                <span className="chronicle-text">{entry.text}</span>
+                <span className="chronicle-date">
+                  {new Date(entry.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="chronicle-section">

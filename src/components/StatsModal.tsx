@@ -1,10 +1,13 @@
 import { GameState } from '../types';
 import { buildingsData } from '../data/gameData';
+import { shadowAchievementsData } from '../data/shadowAchievements';
 import {
   RESOURCES,
   getClickValue,
   getCampaignBonus,
   getFameBonus,
+  getNextBuildingMilestone,
+  getNextFatePlayers,
   getProdMultiplier,
   getProduction,
   getTotalMasteryLevels,
@@ -29,6 +32,8 @@ function Row({ label, value }: { label: string; value: string }) {
 export default function StatsModal({ state, onClose }: Props) {
   const production = getProduction(state);
   const ownedBuildings = buildingsData.filter((building) => (state.buildings[building.id] ?? 0) > 0);
+  const milestone = getNextBuildingMilestone(state);
+  const missingFate = Math.max(0, getNextFatePlayers(state) - state.playersEarned);
 
   return (
     <Modal title="Estatísticas" icon="/icons/stats.svg" size="wide" onClose={onClose}>
@@ -39,6 +44,10 @@ export default function StatsModal({ state, onClose }: Props) {
           <Row label="Tempo de jogo" value={formatTime(state.playTime)} />
           <Row label="Campanhas concluídas" value={formatNumber(state.campaigns)} />
           <Row label="Conquistas" value={formatNumber(state.achievements.length)} />
+          <Row
+            label="Conquistas-sombra"
+            value={`${state.shadowAchievements.length}/${shadowAchievementsData.length}`}
+          />
           <Row label="Dados Dourados coletados" value={formatNumber(state.goldenDiceCollected)} />
           <Row label="Rolagens de D20" value={formatNumber(state.diceRolls)} />
           <Row label="Tramas colhidas" value={formatNumber(state.plotsHarvested)} />
@@ -63,6 +72,32 @@ export default function StatsModal({ state, onClose }: Props) {
             />
           ))}
           <Row label="Poder de clique" value={`+${formatNumber(getClickValue(state))}`} />
+        </section>
+
+        <section className="stat-section">
+          <h3>Próximos alvos</h3>
+          <Row
+            label="Próximo marco"
+            value={milestone ? `${milestone.target}x ${milestone.name}` : '—'}
+          />
+          <Row
+            label="Para o marco"
+            value={milestone
+              ? `${formatNumber(milestone.target - milestone.owned)} un. · ${formatNumber(milestone.cost)} ${milestone.resource}`
+              : '—'}
+          />
+          <Row
+            label="Tempo estimado"
+            value={milestone?.seconds !== null && milestone?.seconds !== undefined
+              ? `~${formatTime(milestone.seconds)}`
+              : 'sem produção'}
+          />
+          <Row
+            label="Próximo Destino"
+            value={missingFate <= 0
+              ? 'pronto para resetar'
+              : production.players > 0 ? `~${formatTime(missingFate / production.players)}` : formatNumber(missingFate)}
+          />
         </section>
 
         <section className="stat-section">

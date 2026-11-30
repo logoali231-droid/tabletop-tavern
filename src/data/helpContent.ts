@@ -122,8 +122,8 @@ export const helpStages: HelpStage[] = [
   },
   {
     when: 'Centro de Pesquisa',
-    title: 'Pesquisa e Taverna Faminta',
-    detail: 'A bênção de 10 Destino abre cinco projetos; o último libera as larvas (as "wrinklers").',
+    title: 'Pesquisa e Taverna Insaciável',
+    detail: 'A bênção de 10 Destino abre cinco projetos; o último libera as larvas da Taverna Insaciável.',
   },
   {
     when: 'Fim de jogo',
@@ -301,6 +301,11 @@ export const helpSections: HelpSection[] = [
         label: 'Sinergias também contam',
         text: 'Conjuntos temáticos de construções dão bônus global enquanto você tiver uma de cada — e as conquistas de sinergia entram na fama como qualquer outra.',
       },
+      {
+        label: '20 conquistas-sombra',
+        text: 'São segredos que não dão fama: jogar de madrugada, nunca rolar o D20, encher o Grimório, publicar 100 sagas. Elas só aparecem na aba Sombra depois da primeira descoberta.',
+        example: 'A primeira conquista-sombra pode ser a de manter as nove páginas do Grimório ocupadas ao mesmo tempo.',
+      },
     ],
   },
   {
@@ -454,7 +459,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         label: 'Quando resetar',
-        text: 'Quando a próxima compra custar mais do que a produção permite em tempo razoável. O painel mostra quantos jogadores faltam para o próximo Destino.',
+        text: 'Quando a próxima compra custar mais do que a produção permite em tempo razoável. O painel mostra quantos jogadores faltam para o próximo Destino, e a confirmação lista o que você ganha, perde e mantém antes de resetar.',
       },
     ],
   },
@@ -513,7 +518,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         label: 'Três regras',
-        text: 'Mãos Atadas (cliques valem 0, +25% produção e +5% Destino), Mesa Enxuta (só 5 tipos de construção, +40% produção) e Fé Nua (sem bênçãos, +15% produção e +20% Destino).',
+        text: 'Mãos Atadas (cliques valem 0, +25% produção e +5% Destino), Mesa Enxuta (até 6 tipos de construção por vez, +40% produção) e Fé Nua (sem bênçãos, +15% produção e +20% Destino).',
       },
       {
         label: 'Recompensa ao concluir',
@@ -521,7 +526,7 @@ export const helpSections: HelpSection[] = [
       },
       {
         label: 'Restrições reais',
-        text: 'Mãos Atadas zera o clique; Mesa Enxuta trava a 6ª construção; Fé Nua desliga as bênçãos compradas. O Contramestre e o simulador respeitam as três.',
+        text: 'Mãos Atadas zera o clique; Mesa Enxuta trava o 7º tipo — venda um tipo inteiro para abrir espaço, e a loja sugere o de menor contribuição; Fé Nua desliga as bênçãos compradas. O Contramestre e o simulador respeitam as três.',
       },
     ],
   },
@@ -563,7 +568,11 @@ export const helpSections: HelpSection[] = [
       },
       {
         label: 'Como usar',
-        text: 'Escolha um objetivo (produção, clique, inspiração, dados) e ele aponta a melhor compra e quanto tempo ela leva para se pagar.',
+        text: 'Escolha um objetivo (jogadores, ouro, inspiração, dados, bênçãos, construções ou Grimório) e ele aponta a melhor compra e quanto tempo ela leva para se pagar.',
+      },
+      {
+        label: 'Painel lateral',
+        text: 'Depois da primeira campanha, um cartão recolhível no canto inferior direito mostra a dica mais urgente e a compra recomendada, com botão Comprar. O painel completo fica no botão do Conselheiro.',
       },
     ],
   },
@@ -686,7 +695,7 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Cinco projetos',
-        text: 'Cada projeto custa Destino e abre uma linha de pesquisa com bônus permanentes. O último libera a Taverna Faminta.',
+        text: 'Cada projeto custa Destino e abre uma linha de pesquisa com bônus permanentes. O último libera a Taverna Insaciável.',
       },
       {
         label: 'Pesquisa leva tempo',
@@ -696,14 +705,14 @@ export const helpSections: HelpSection[] = [
   },
   {
     id: 'larvas',
-    title: 'Taverna Faminta (larvas)',
+    title: 'Taverna Insaciável (larvas)',
     icon: '/icons/tavern.svg',
     group: 'fim',
     unlock: 'Aparece após concluir o último projeto do Centro de Pesquisa.',
     items: [
       {
         label: 'O que são',
-        text: 'As "wrinklers": criaturas que grudam na taverna e roubam produção. Clicar nelas as estoura e devolve o que roubaram, com bônus.',
+        text: 'Larvas que grudam na taverna e sugam parte dos jogadores. Clique nelas para estourar e receber de volta o que guardaram, com 10% de juros.',
       },
       {
         label: 'Vale a pena deixar',
@@ -761,7 +770,11 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Save local',
-        text: 'O jogo salva automaticamente a cada 10 segundos e ao fechar a aba. O save fica no navegador (localStorage).',
+        text: 'O jogo salva automaticamente a cada 2 segundos e ao fechar a aba. O save fica no navegador (localStorage), e Opções mostra há quanto tempo foi a última gravação, com o botão Salvar agora.',
+      },
+      {
+        label: 'Exportar e importar arquivo',
+        text: 'Em Opções você copia o texto, baixa um .json ou escolhe um arquivo para importar. O arquivo é a forma mais portátil de levar a taverna para outro navegador.',
       },
       {
         label: 'Backup',
@@ -778,6 +791,14 @@ export const helpSections: HelpSection[] = [
       {
         label: 'Ganho offline',
         text: 'Ao voltar, o jogo calcula o que você teria produzido enquanto estava fora, com teto de 8 horas (12 em alguns casos).',
+      },
+      {
+        label: 'Acessibilidade e números',
+        text: 'Opções permite trocar o formato dos números (abreviado, científico ou completo), ligar alto contraste e reduzir movimento. O jogo também respeita prefers-reduced-motion do sistema.',
+      },
+      {
+        label: 'Desfazer compra',
+        text: 'Compras em lote e o botão Comprar tudo mostram um aviso por 5 segundos com Desfazer. Use se comprou a quantidade errada.',
       },
     ],
   },
@@ -809,7 +830,7 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Cookie Clicker',
-        text: 'Altamente inspirado em Cookie Clicker (Orteil e Dashnet): construções, melhorias, dados dourados, conquistas e prestígio seguem a escola do clássico. A Taverna Faminta é a nossa versão dos wrinklers.',
+        text: 'Altamente inspirado em Cookie Clicker (Orteil e Dashnet): construções, melhorias, dados dourados, conquistas e prestígio seguem a escola do clássico. A Taverna Insaciável e suas larvas são ideia própria deste jogo.',
       },
       {
         label: 'Projeto de fã',

@@ -17,6 +17,8 @@ import {
   allSeedsData,
   buildingCost,
   getBuildingOutput,
+  getWeakestBuildingType,
+  MESA_ENXUTA_TYPE_LIMIT,
   getClickValue,
   getCrossbreed,
   getFateGain,
@@ -210,6 +212,31 @@ interface PurchaseOption {
   bank: number;
   wait: number;
   payback: number | null;
+}
+
+/** Compra recomendada, já no formato que o painel lateral precisa. */
+export interface AdvisorPurchase {
+  buildingId: string;
+  name: string;
+  cost: number;
+  resource: ResourceType;
+  affordable: boolean;
+  gain: number;
+  wait: number;
+}
+
+export function getAdvisorPurchase(state: GameState): AdvisorPurchase | null {
+  const option = bestPurchase(state, 'players');
+  if (!option) return null;
+  return {
+    buildingId: option.building.id,
+    name: option.building.name,
+    cost: option.cost,
+    resource: option.building.costRes,
+    affordable: option.bank >= option.cost,
+    gain: option.gain,
+    wait: option.wait,
+  };
 }
 
 /** Best next unit for a resource: largest affordable gain, else the one closest to affordable. */
@@ -519,7 +546,7 @@ function researchCenterTips(state: GameState): AdvisorTip[] {
       id: 'research-center',
       tone: state.fate >= center.cost ? 'action' : 'insight',
       title: `Centro de Pesquisa (${center.cost} Destino)`,
-      text: `Abre a linha de cinco projetos que termina em Uma Só Mente e nas larvas. ${state.fate >= center.cost ? 'Os requisitos estão cumpridos e você pode comprar.' : `${center.cost - state.fate === 1 ? 'Falta' : 'Faltam'} ${formatNumber(center.cost - state.fate)} de Destino.`}`,
+      text: `Abre a linha de cinco projetos que termina em Fome Coletiva e nas larvas. ${state.fate >= center.cost ? 'Os requisitos estão cumpridos e você pode comprar.' : `${center.cost - state.fate === 1 ? 'Falta' : 'Faltam'} ${formatNumber(center.cost - state.fate)} de Destino.`}`,
     }];
   }
 
@@ -780,8 +807,25 @@ function synergyTip(state: GameState): AdvisorTip | null {
   };
 }
 
+function mesaEnxutaTip(state: GameState): AdvisorTip | null {
+  if (state.activeRule !== 'fiveBuildings') return null;
+  const types = Object.values(state.buildings).filter((count) => count > 0).length;
+  if (types < MESA_ENXUTA_TYPE_LIMIT) return null;
+  const weakest = getWeakestBuildingType(state);
+  if (!weakest) return null;
+
+  return {
+    id: 'mesa-enxuta',
+    tone: 'action',
+    title: `Mesa Enxuta cheia: troque ${weakest.name}`,
+    text: `Ela é o tipo de menor contribuição agora (${Math.round(weakest.share * 100)}% da produção). Vender as ${weakest.owned} unidades devolve ${formatNumber(weakest.refund)} e abre uma vaga para um tipo novo. A loja tem o botão de venda sugerida.`,
+  };
+}
+
 function buildingTips(state: GameState): AdvisorTip[] {
   const tips: AdvisorTip[] = [];
+  const mesa = mesaEnxutaTip(state);
+  if (mesa) tips.push(mesa);
   const purchase = bestPurchase(state, 'players');
   if (purchase) tips.push(purchaseTip('players', purchase));
   const payback = paybackTip(state, purchase?.building.id);
@@ -819,6 +863,8 @@ function generalTips(state: GameState, situation: AdvisorSituation): AdvisorTip[
   const garden = gardenReadyTip(situation);
   if (garden) tips.push(garden);
   tips.push(...diceTips(state));
+  const mesa = mesaEnxutaTip(state);
+  if (mesa) tips.push(mesa);
 
   const upgrade = bestUpgrade(state, 'players');
   if (upgrade) tips.push(upgradeTip('players', upgrade));

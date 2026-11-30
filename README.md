@@ -23,6 +23,7 @@ do Node 18). O projeto usa React 18 + TypeScript + Vite.
 | `npm test` | Roda a suíte de testes (`tests/*.test.ts`). |
 | `npm run sim -- 8 3` | Simula 8 horas de jogo a 3 cliques/s e imprime a progressão. |
 | `npm run sim -- 8 3 --rule=noClicks` | A mesma simulação com uma regra de campanha ativa. |
+| `npm run sim -- 8 3 --seed=42 --json` | Saída JSON reproduzível: mesma seed, mesmo resultado. |
 | `npm run preview` | Serve o build de produção localmente. |
 
 `npm test` não adiciona dependências: os testes são TypeScript e o esbuild (já
@@ -46,13 +47,13 @@ botão só quando o marco de entrada é alcançado, e um aviso conta o que ele f
 | Panteão | três campanhas concluídas |
 | Editora | a primeira saga publicada |
 | Conselheiro | a primeira campanha concluída (é recompensa de prestígio) |
-| Taverna Faminta (larvas, as "wrinklers") | bênção Centro de Pesquisa comprada com Destino + pesquisa Uma Só Mente |
+| Taverna Insaciável (larvas) | bênção Centro de Pesquisa comprada com Destino + pesquisa Fome Coletiva |
 | Conquistas, Crônicas, Ajuda, Opções | desde o começo, no menu `⋯ Mais` |
 
 O Conselheiro e as larvas não caem do céu: os dois são pagos com prestígio. O
 Conselheiro abre junto com a primeira campanha; as larvas exigem a bênção do
 Centro de Pesquisa (comprada com Destino) e o fim da linha de cinco pesquisas,
-que termina em Uma Só Mente. Antes disso, nenhuma larva aparece.
+que termina em Fome Coletiva. Antes disso, nenhuma larva aparece.
 
 Os marcos vivem em `src/utils/unlocks.ts`; mudar um limite ali muda o botão, o
 aviso e nada mais. Saves antigos continuam vendo tudo o que já desbloquearam.
@@ -70,7 +71,8 @@ src/
   types.ts             tipos do estado e dos dados
   data/gameData.ts     conteúdo: construções, melhorias, bênçãos, sementes...
   data/helpContent.ts  textos de ajuda
-  data/tutorial.ts     passos do tutorial
+  data/tutorial.ts     passos do tutorial e micro-tours
+  data/shadowAchievements.ts  conquistas-sombra escondidas
   utils/game.ts        regras puras: economia, produção, prestígio, chefes...
   utils/save.ts        persistência: formato, backup, migração, ganho offline
   utils/unlocks.ts     revelação progressiva dos sistemas
@@ -119,6 +121,40 @@ Use-o antes de mexer em custos, bênçãos ou bônus: uma mudança pequena em
 minutos de campanha. O simulador não joga com goblins, larvas, eventos de sorte
 nem cliques em Mesas ao Vivo: ele mede a espinha da economia, não a sorte.
 
+Com `--json`, a saída é um objeto com marcos, histórico de campanhas e o estado
+final — bom para comparar cenários em planilha. A tabela abaixo é uma foto de
+8 horas a 3 cliques/s, seed 42; ela muda quando a economia muda.
+
+| Regra | 1ª campanha | 10ª campanha | Resets | Publicações | Tempo morto |
+| --- | --- | --- | --- | --- | --- |
+| Campanha livre | 47m | 2h48 | 31 | 3 | 36m |
+| Mãos Atadas | 58m | 2h28 | 60 | 6 | 41m |
+| Mesa Enxuta | 47m | 1h50 | 60 | 6 | 1h17 |
+| Fé Nua | 47m | 2h25 | 54 | 5 | 20m |
+
+A Mesa Enxuta estava sendo subestimada: a política antiga escolhia um tipo novo,
+a regra recusava e o ciclo inteiro desistia de comprar. Agora a política respeita
+o teto de 6 tipos, e o tempo morto caiu de 5h26 para 1h17. Use a tabela como
+comparação entre cenários, não como nota de balanceamento absoluta.
+
+## Preferências e acessibilidade
+
+- **Formato dos números**: abreviado (1,2M), científico (1.2e6) ou completo
+  (1.200.000), em Opções.
+- **Alto contraste** e **reduzir movimento**, também em Opções; o segundo
+  respeita `prefers-reduced-motion` do sistema.
+- Alvos de toque de 44px na loja no celular, swipe entre Construções e
+  Melhorias, e o Conselheiro vira um painel lateral recolhível no desktop.
+- Salvar agora, exportar/importar arquivo `.json` e desfazer compras em lote por
+  5 segundos.
+
+## Conquistas-sombra
+
+São 20 conquistas escondidas que não dão fama: recompensam hábitos estranhos
+(jogar de madrugada, nunca rolar o D20, encher o Grimório, publicar 100 sagas).
+Elas só aparecem na aba **Sombra** depois da primeira descoberta, e o save as
+preserva em campanhas e publicações.
+
 ## Testes
 
 `npm test` cobre o que mais dói quando quebra:
@@ -126,7 +162,8 @@ nem cliques em Mesas ao Vivo: ele mede a espinha da economia, não a sorte.
 1. custos, compra em lote, venda e a regra que limita tipos de construção;
 2. reset de prestígio e de publicação (o que zera e o que é permanente);
 3. cruzamento de sementes no Grimório e descoberta de híbridos;
-4. formato do save, migração de save velho, backup e ganho offline.
+4. formato do save, migração de save velho, backup e ganho offline;
+5. conquistas-sombra, fama e preferências de exibição no save.
 
 Os testes importam o código-fonte direto (`tests/*.test.ts`), sem duplicar
 regras. Ao mexer numa dessas áreas, rode `npm test` e `npm run build`.

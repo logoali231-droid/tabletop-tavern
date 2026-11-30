@@ -46,6 +46,7 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
     .filter((status) => status?.mature).length;
   // O selo só chama atenção quando há recompensa esperando resgate.
   const dailyReady = !state.daily.claimed && isDailyComplete(state);
+  const savedAgo = Math.max(0, Math.round((Date.now() - savedAt) / 1000));
 
   return (
     <header className="topbar">
@@ -59,7 +60,7 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
             <div className="resource" key={resource.id} title={`${resource.label}: ${formatNumber(value)}`}>
               <img src={resource.icon} alt="" className="game-icon" />
               <div className="resource-text">
-                <span className={`resource-value resource-${resource.id}`}>{formatNumber(value)}</span>
+                <span className={`resource-value resource-${resource.id} res-${resource.id}`}>{formatNumber(value)}</span>
                 <span className="resource-rate">
                   +{formatRate(production[resource.id])}/s
                 </span>
@@ -78,8 +79,8 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
             2 abas
           </span>
         ) : (
-          <span className="autosave" key={savedAt} title="O progresso é salvo automaticamente">
-            salvo
+          <span className="autosave" key={savedAt} title="O progresso é salvo automaticamente a cada 2 segundos">
+            {savedAgo <= 2 ? 'salvo agora' : `salvo há ${savedAgo}s`}
           </span>
         )}
         {isSystemVisible(state, 'studio') ? (

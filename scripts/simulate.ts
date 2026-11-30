@@ -5,12 +5,14 @@
  * sem React e imprime tempo até cada marco, pontos mortos de compra e quais
  * construções a política nunca comprou. Não entra no build do jogo.
  *
- * Uso: npm run sim -- <horas> [cliquesPorSegundo] [--rule=<id>]
+ * Uso: npm run sim -- <horas> [cliquesPorSegundo] [--rule=<id>] [--seed=<n>] [--json]
  * Ex.: npm run sim -- 8 3
  *      npm run sim -- 8 3 --rule=noClicks
+ *      npm run sim -- 8 3 --seed=42 --json
  */
 import {
   CAMPAIGN_RULES,
+  MESA_ENXUTA_TYPE_LIMIT,
   PUBLISH_MIN_CAMPAIGNS,
   addResource,
   advanceGame,
@@ -51,6 +53,29 @@ const DEAD_ZONE_MIN_SECONDS = 180;
 /** `--rule=<id>` joga a campanha inteira com uma regra ativa. */
 const RULE_ARG = process.argv.find((arg) => arg.startsWith('--rule='))?.slice('--rule='.length) ?? null;
 const RULE = RULE_ARG ? CAMPAIGN_RULES.find((entry) => entry.id === RULE_ARG) ?? null : null;
+const SEED_ARG = process.argv.find((arg) => arg.startsWith('--seed='))?.slice('--seed='.length) ?? null;
+const SEED = SEED_ARG === null ? null : Number(SEED_ARG);
+const JSON_OUTPUT = process.argv.includes('--json');
+
+/** PRNG determinístico: a mesma seed reproduz a mesma simulação. */
+function mulberry32(seed: number): () => number {
+  let value = seed >>> 0;
+  return () => {
+    value = (value + 0x6d2b79f5) >>> 0;
+    let result = value;
+    result = Math.imul(result ^ (result >>> 15), result | 1);
+    result ^= result + Math.imul(result ^ (result >>> 7), result | 61);
+    return ((result ^ (result >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+if (SEED !== null) {
+  if (!Number.isFinite(SEED)) {
+    console.error('Seed inválida: use um número inteiro.');
+    process.exit(1);
+  }
+  Math.random = mulberry32(SEED);
+}
 if (RULE_ARG && !RULE) {
   console.error(`Regra desconhecida: ${RULE_ARG}. Use uma de: ${CAMPAIGN_RULES.map((entry) => entry.id).join(', ')}`);
   process.exit(1);
@@ -105,11 +130,16 @@ function totalBuildings(): number {
 function bestBuilding(): { id: string; cost: number } | null {
   const production = getProduction(state);
   const needGold = production.gold <= 0;
+  // A regra bloqueia tipos novos; a política precisa ignorá-los em vez de
+  // escolher um deles, ser recusada e desistir de comprar no ciclo inteiro.
+  const atTypeCap = state.activeRule === 'fiveBuildings'
+    && Object.values(state.buildings).filter((count) => count > 0).length >= MESA_ENXUTA_TYPE_LIMIT;
 
   let best: { id: string; cost: number; score: number } | null = null;
   for (const building of buildingsData) {
     if (!building.req(state)) continue;
     const owned = state.buildings[building.id] ?? 0;
+    if (atTypeCap && owned === 0) continue;
     const cost = buildingCost(building.baseCost, owned);
     if (state[building.costRes] < cost) continue;
 
@@ -285,7 +315,38 @@ const ownedBuildings = buildingsData
   .filter((entry) => entry.owned > 0)
   .sort((a, b) => b.owned - a.owned);
 
+const summary = {
+  hours: HOURS,
+  clicksPerSecond: CLICKS_PER_SECOND,
+  seed: SEED,
+  rule: RULE?.id ?? null,
+  milestones: milestones.map((milestone) => ({ at: milestone.at, label: milestone.label })),
+  campaigns: campaignHistory.map((entry) => ({ at: entry.at, gained: entry.gained, kind: entry.kind })),
+  prestiges,
+  publications,
+  final: {
+    playersEarned: state.playersEarned,
+    productionPlayers: production.players,
+    productionGold: production.gold,
+    campaigns: state.campaigns,
+    legends: state.legends,
+    blessings: state.prestigeUpgradesBought.length,
+    achievements: state.achievements.length,
+    shadowAchievements: state.shadowAchievements.length,
+    playTime: state.playTime,
+    buildings: totalBuildings(),
+    ownedTypes: ownedBuildings.length,
+    deadTime: deadZones.reduce((sum, zone) => sum + (zone.to - zone.from), 0),
+  },
+};
+
+if (JSON_OUTPUT) {
+  console.log(JSON.stringify(summary, null, 2));
+  process.exit(0);
+}
+
 console.log(`\nTabletop Tavern — simulação de ${HOURS}h (${CLICKS_PER_SECOND} cliques/s, passo ${DT}s)`);
+if (SEED !== null) console.log(`Seed: ${SEED}`);
 console.log(RULE ? `Regra ativa: ${RULE.name} (${RULE.restriction})\n` : 'Campanha livre\n');
 
 console.log('Marcos');

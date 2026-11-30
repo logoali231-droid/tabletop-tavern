@@ -1,7 +1,8 @@
 import { MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BossEncounter, BuyAmount, GameState, ModalId } from './types';
 import { achievementsData, buildingsData, researchData, upgradesData } from './data/gameData';
-import { formatNumber } from './utils/format';
+import { shadowAchievementsData } from './data/shadowAchievements';
+import { formatNumber, setNumberNotation } from './utils/format';
 import { playSound } from './utils/sound';
 import {
   BOSS_FIRST_DELAY,
@@ -111,6 +112,8 @@ import Shop from './components/Shop';
 import AchievementsModal from './components/AchievementsModal';
 import StatsModal from './components/StatsModal';
 import AdvisorModal from './components/AdvisorModal';
+import AdvisorDock from './components/AdvisorDock';
+import ResetModal from './components/ResetModal';
 import SettingsModal from './components/SettingsModal';
 import ChronicleModal from './components/ChronicleModal';
 import PrestigeTree from './components/PrestigeTree';
@@ -131,7 +134,16 @@ import PantheonModal from './components/PantheonModal';
 import ResearchModal from './components/ResearchModal';
 import HelpModal from './components/HelpModal';
 import Tutorial from './components/Tutorial';
-import { GARDEN_TUTORIAL_KEY, gardenTutorialSteps, TUTORIAL_KEY, tutorialSteps } from './data/tutorial';
+import {
+  DICE_TUTORIAL_KEY,
+  diceTutorialSteps,
+  GARDEN_TUTORIAL_KEY,
+  gardenTutorialSteps,
+  STUDIO_TUTORIAL_KEY,
+  studioTutorialSteps,
+  TUTORIAL_KEY,
+  tutorialSteps,
+} from './data/tutorial';
 
 interface Particle {
   id: number;
@@ -145,6 +157,21 @@ interface Toast {
   title: string;
   desc: string;
   icon: string;
+}
+
+/** Evento recente da sessão, mostrado nas Crônicas. */
+interface GameEvent {
+  id: number;
+  at: number;
+  icon: string;
+  text: string;
+}
+
+/** Estado anterior de uma compra em lote, com prazo para desfazer. */
+interface UndoSnapshot {
+  state: GameState;
+  label: string;
+  expires: number;
 }
 
 interface GoldenSpawn {
@@ -215,6 +242,11 @@ export default function App() {
   const [cloudConflict, setCloudConflict] = useState<CloudConflict | null>(null);
   const [multiTab, setMultiTab] = useState(false);
   const multiTabWarned = useRef(false);
+  const [resetPrompt, setResetPrompt] = useState<'prestige' | 'publish' | null>(null);
+  const [eventLog, setEventLog] = useState<GameEvent[]>([]);
+  const [undo, setUndo] = useState<UndoSnapshot | null>(null);
+  const undoTimer = useRef<number | null>(null);
+  const eventId = useRef(0);
   /** Momento do último save local; a nuvem só sobrescreve se estiver mais nova que isto. */
   const lastSaveAt = useRef(boot.state.lastSeen);
   /** Último tique do jogo, para medir o tempo real decorrido. */
@@ -228,12 +260,15 @@ export default function App() {
     }
   });
   const [gardenStep, setGardenStep] = useState<number | null>(null);
+  const [diceStep, setDiceStep] = useState<number | null>(null);
+  const [studioStep, setStudioStep] = useState<number | null>(null);
 
   const stateRef = useRef(state);
   const particleId = useRef(0);
   const toastId = useRef(0);
   const skipSave = useRef(false);
   const seenAchievements = useRef(new Set(boot.state.achievements));
+  const seenShadowAchievements = useRef(new Set(boot.state.shadowAchievements));
   const goldenRef = useRef<{ until: number } | null>(null);
   const nextGoldenAt = useRef(0);
   const stormQueue = useRef<number[]>([]);
@@ -248,6 +283,13 @@ export default function App() {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  /* ---------------- preferências de exibição ---------------- */
+  useEffect(() => {
+    setNumberNotation(state.notation);
+    document.documentElement.dataset.contrast = state.highContrast ? 'high' : 'normal';
+    document.documentElement.dataset.motion = state.reducedMotion ? 'reduced' : 'auto';
+  }, [state.notation, state.highContrast, state.reducedMotion]);
 
   /* ---------------- guided tour ---------------- */
   useEffect(() => {
@@ -320,6 +362,73 @@ export default function App() {
     setGardenStep(gardenStep - 1);
   };
 
+  /* ---------------- micro-tours do D20 e do Estúdio ---------------- */
+  useEffect(() => {
+    if (diceStep !== null) setModal('minigame');
+  }, [diceStep]);
+
+  useEffect(() => {
+    if (studioStep !== null) setModal('studio');
+  }, [studioStep]);
+
+  useEffect(() => {
+    if (modal !== 'minigame' || tutorialStep !== null || diceStep !== null) return;
+    try {
+      if (localStorage.getItem(DICE_TUTORIAL_KEY) !== 'done') setDiceStep(0);
+    } catch {
+      /* storage blocked: o tour volta na próxima visita */
+    }
+  }, [modal, tutorialStep, diceStep]);
+
+  useEffect(() => {
+    if (modal !== 'studio' || tutorialStep !== null || studioStep !== null) return;
+    try {
+      if (localStorage.getItem(STUDIO_TUTORIAL_KEY) !== 'done') setStudioStep(0);
+    } catch {
+      /* storage blocked: o tour volta na próxima visita */
+    }
+  }, [modal, tutorialStep, studioStep]);
+
+  const finishDiceTutorial = () => {
+    try {
+      localStorage.setItem(DICE_TUTORIAL_KEY, 'done');
+    } catch {
+      /* storage blocked */
+    }
+    setDiceStep(null);
+  };
+
+  const finishStudioTutorial = () => {
+    try {
+      localStorage.setItem(STUDIO_TUTORIAL_KEY, 'done');
+    } catch {
+      /* storage blocked */
+    }
+    setStudioStep(null);
+  };
+
+  const diceNext = () => {
+    if (diceStep === null) return;
+    if (diceStep + 1 >= diceTutorialSteps.length) finishDiceTutorial();
+    else setDiceStep(diceStep + 1);
+  };
+
+  const dicePrev = () => {
+    if (diceStep === null || diceStep === 0) return;
+    setDiceStep(diceStep - 1);
+  };
+
+  const studioNext = () => {
+    if (studioStep === null) return;
+    if (studioStep + 1 >= studioTutorialSteps.length) finishStudioTutorial();
+    else setStudioStep(studioStep + 1);
+  };
+
+  const studioPrev = () => {
+    if (studioStep === null || studioStep === 0) return;
+    setStudioStep(studioStep - 1);
+  };
+
   /* ---------------- Mesas ao Vivo (bosses) ---------------- */
   useEffect(() => {
     bossRef.current = boss;
@@ -343,6 +452,12 @@ export default function App() {
     nextBossAt.current = Date.now() + nextBossDelay();
     nextPestAt.current = Date.now() + PEST_FIRST_DELAY;
   };
+
+  const pushEvent = useCallback((icon: string, text: string) => {
+    const id = eventId.current + 1;
+    eventId.current = id;
+    setEventLog((previous) => [{ id, at: Date.now(), icon, text }, ...previous].slice(0, 5));
+  }, []);
 
   const pushToast = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = toastId.current + 1;
@@ -611,15 +726,16 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, []);
 
-  /* ---------------- Centro de Pesquisa e a Taverna Faminta ---------------- */
+  /* ---------------- Centro de Pesquisa e a Taverna Insaciável ---------------- */
   useEffect(() => {
     const interval = window.setInterval(() => {
       const ready = getReadyResearch(stateRef.current);
       if (!ready) return;
       setState((previous) => finishResearch(previous, ready.id));
       const hungry = ready.id === RESEARCH_HUNGER_ID;
+      pushEvent(ready.icon, `Pesquisa concluída: ${ready.name}.`);
       pushToast({
-        title: hungry ? 'A Taverna Faminta despertou' : `Pesquisa concluída: ${ready.name}`,
+        title: hungry ? 'A Taverna Insaciável despertou' : `Pesquisa concluída: ${ready.name}`,
         desc: hungry
           ? 'Larvas vão começar a grudar na taverna. Estoure-as para receber tudo o que guardaram.'
           : 'O próximo projeto já está disponível no Centro de Pesquisa.',
@@ -753,6 +869,24 @@ export default function App() {
     playSound('achievement', stateRef.current.soundOn);
   }, [state.achievements, pushToast]);
 
+  /* ---------------- shadow achievement toasts ---------------- */
+  useEffect(() => {
+    const fresh = state.shadowAchievements.filter((id) => !seenShadowAchievements.current.has(id));
+    if (fresh.length === 0) return;
+    for (const id of fresh) {
+      seenShadowAchievements.current.add(id);
+      const achievement = shadowAchievementsData.find((entry) => entry.id === id);
+      if (achievement) {
+        pushToast({
+          title: 'Conquista-sombra desbloqueada',
+          desc: `${achievement.name} — ${achievement.desc}`,
+          icon: achievement.icon,
+        });
+      }
+    }
+    playSound('achievement', stateRef.current.soundOn);
+  }, [state.shadowAchievements, pushToast]);
+
   /* ---------------- golden dice scheduling ---------------- */
   const scheduleGolden = useCallback(() => {
     const delay = (60000 + Math.random() * 90000) * getGoldenDelayMult(stateRef.current);
@@ -846,10 +980,32 @@ export default function App() {
     }
   };
 
+  const offerUndo = (snapshot: GameState, label: string) => {
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    setUndo({ state: snapshot, label, expires: Date.now() + 5000 });
+    undoTimer.current = window.setTimeout(() => setUndo(null), 5000);
+  };
+
+  const undoPurchase = () => {
+    if (!undo) return;
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    stateRef.current = undo.state;
+    setState(undo.state);
+    setUndo(null);
+    pushToast({ title: 'Compra desfeita', desc: 'O saldo e a loja voltaram ao momento anterior.', icon: '/icons/scroll.svg' });
+  };
+
   const buyBuilding = (id: string, amount: BuyAmount) => {
-    if (!tryBuyBuilding(stateRef.current, id, amount)) return;
-    playSound('buy', stateRef.current.soundOn);
-    setState((previous) => tryBuyBuilding(previous, id, amount) ?? previous);
+    const before = stateRef.current;
+    const next = tryBuyBuilding(before, id, amount);
+    if (!next) return;
+    playSound('buy', before.soundOn);
+    stateRef.current = next;
+    setState(next);
+    if (amount !== 1) {
+      const building = buildingsData.find((entry) => entry.id === id);
+      offerUndo(before, building ? `${building.name} em lote` : 'compra em lote');
+    }
   };
 
   const sellBuilding = (id: string, amount: BuyAmount) => {
@@ -865,13 +1021,17 @@ export default function App() {
   };
 
   const buyAllUpgrades = () => {
-    const ids = affordableUpgrades(stateRef.current);
+    const before = stateRef.current;
+    const ids = affordableUpgrades(before);
     if (ids.length === 0) return;
-    playSound('upgrade', stateRef.current.soundOn);
-    setState((previous) => ids.reduce(
+    playSound('upgrade', before.soundOn);
+    const next = ids.reduce(
       (current, id) => tryBuyUpgrade(current, id) ?? current,
-      previous,
-    ));
+      before,
+    );
+    stateRef.current = next;
+    setState(next);
+    offerUndo(before, `${ids.length} melhoria${ids.length > 1 ? 's' : ''} de uma vez`);
   };
 
   const buyPrestige = (id: string, cost: number) => {
@@ -884,18 +1044,16 @@ export default function App() {
     const current = stateRef.current;
     const gained = getFateGain(current);
     if (gained < 1) return;
-    const confirmed = window.confirm(
-      `Iniciar uma nova campanha por +${gained} Destino?\n\n`
-      + 'Jogadores, ouro, dados, inspiração, construções e melhorias serão perdidos. '
-      + 'Conquistas, bênçãos, tramas e Destino permanecem.',
-    );
-    if (!confirmed) return;
-
+    const next = addFamiliarXp(prestigeReset(current), FAMILIAR_XP_PRESTIGE);
+    stateRef.current = next;
+    setUndo(null);
     playSound('prestige', current.soundOn);
     stormQueue.current = [];
     resetBossClock();
-    setState((previous) => addFamiliarXp(prestigeReset(previous), FAMILIAR_XP_PRESTIGE));
+    setState(next);
+    setResetPrompt(null);
     setModal(null);
+    pushEvent('/icons/fate.svg', `Campanha ${next.campaigns} concluída (+${gained} Destino).`);
     pushToast({ title: 'Nova campanha', desc: `Você ganhou ${gained} Destino.`, icon: '/icons/fate.svg' });
     scheduleGolden();
   };
@@ -904,18 +1062,16 @@ export default function App() {
     const current = stateRef.current;
     const gained = getLegendGain(current);
     if (gained < 1) return;
-    const confirmed = window.confirm(
-      `Publicar a campanha por +${gained} Lendas?\n\n`
-      + 'Campanhas, bênçãos, Destino, recursos, construções e melhorias serão perdidos. '
-      + 'Conquistas, dados, híbridos, níveis do Estúdio e todas as Lendas permanecem.',
-    );
-    if (!confirmed) return;
-
+    const next = addFamiliarXp(publishReset(current), FAMILIAR_XP_PUBLISH);
+    stateRef.current = next;
+    setUndo(null);
     playSound('prestige', current.soundOn);
     stormQueue.current = [];
     resetBossClock();
-    setState((previous) => addFamiliarXp(publishReset(previous), FAMILIAR_XP_PUBLISH));
+    setState(next);
+    setResetPrompt(null);
     setModal(null);
+    pushEvent('/icons/crown.svg', `Saga publicada: +${gained} Lendas.`);
     pushToast({ title: 'Saga publicada', desc: `Você ganhou ${gained} Lendas.`, icon: '/icons/crown.svg' });
     scheduleGolden();
   };
@@ -926,6 +1082,7 @@ export default function App() {
     setState(addFamiliarXp(addFestivalPoints(result.state, 50), FAMILIAR_XP_BOSS));
     resetBossClock();
     playSound('golden', game.soundOn);
+    pushEvent(current.icon, `${current.name} caiu (+${result.gains.fate} Destino).`);
     pushToast({
       title: 'Mesa ao Vivo vencida',
       desc: `${current.name} caiu: +${result.gains.fate} Destino, Troféu da Mesa (x3 por 30s) e recompensa extra pela pressa.`,
@@ -1003,6 +1160,7 @@ export default function App() {
     if (!result) return;
     setState(result.state);
     playSound('golden', current.soundOn);
+    pushEvent('/icons/goblin.svg', `Goblin expulso (+${formatNumber(result.reward.gold)} ouro).`);
     pushToast({
       title: 'Goblin expulso',
       desc: `Baú: +${formatNumber(result.reward.gold)} ouro, +${formatNumber(result.reward.dice)} dados`
@@ -1107,6 +1265,7 @@ export default function App() {
     setState((previous) => addFestivalPoints(applyGoldenEffect(previous, effect, targetId), 20));
 
     const target = targetId ? buildingsData.find((entry) => entry.id === targetId) : null;
+    pushEvent('/icons/golden-d20.svg', `Dado Dourado: ${effect.name}.`);
     pushToast({
       title: effect.name,
       desc: target ? `${target.name} ganhou cópias grátis!` : effect.desc,
@@ -1193,6 +1352,24 @@ export default function App() {
 
   const toggleSound = () => {
     setState((previous) => ({ ...previous, soundOn: !previous.soundOn }));
+  };
+
+  const setNotation = (notation: GameState['notation']) => {
+    setState((previous) => ({ ...previous, notation }));
+  };
+
+  const toggleHighContrast = () => {
+    setState((previous) => ({ ...previous, highContrast: !previous.highContrast }));
+  };
+
+  const toggleReducedMotion = () => {
+    setState((previous) => ({ ...previous, reducedMotion: !previous.reducedMotion }));
+  };
+
+  const saveNow = () => {
+    saveGame(stateRef.current);
+    setSavedAt(Date.now());
+    pushToast({ title: 'Save gravado', desc: 'O progresso foi gravado agora neste navegador.', icon: '/icons/gear.svg' });
   };
 
   const importSave = (raw: string): string | null => {
@@ -1299,6 +1476,8 @@ export default function App() {
     <div className="app">
       <ResourceBar state={state} onOpen={openModal} savedAt={savedAt} multiTab={multiTab} />
 
+      <AdvisorDock state={state} onBuy={(id) => buyBuilding(id, 1)} onOpen={() => openModal('advisor')} />
+
       {nextStep ? (
         <button
           type="button"
@@ -1347,6 +1526,13 @@ export default function App() {
         </div>
       ))}
 
+      {undo ? (
+        <div className="undo-bar" role="status">
+          <span>Compra feita: {undo.label}.</span>
+          <button type="button" className="btn btn-ghost" onClick={undoPurchase}>Desfazer</button>
+        </div>
+      ) : null}
+
       <div className="toast-stack">
         {toasts.map((toast) => (
           <div className="toast" key={toast.id}>
@@ -1387,7 +1573,12 @@ export default function App() {
       ) : null}
 
       {modal === 'studio' ? (
-        <StudioModal state={state} onBuy={buyStudio} onClose={() => setModal(null)} />
+        <StudioModal
+          state={state}
+          onBuy={buyStudio}
+          onTutorial={() => setStudioStep(0)}
+          onClose={() => setModal(null)}
+        />
       ) : null}
 
       {modal === 'familiar' ? (
@@ -1415,7 +1606,7 @@ export default function App() {
         <PrestigeTree
           state={state}
           onBuyPrestige={buyPrestige}
-          onPrestige={doPrestige}
+          onPrestige={() => setResetPrompt('prestige')}
           onOpenPublish={() => setModal('publish')}
           onChooseRule={chooseCampaignRule}
           onClose={() => setModal(null)}
@@ -1425,7 +1616,7 @@ export default function App() {
       {modal === 'publish' ? (
         <PublishModal
           state={state}
-          onPublish={doPublish}
+          onPublish={() => setResetPrompt('publish')}
           onOpenEditora={() => setModal('editora')}
           onBuyForeman={buyForeman}
           onClose={() => setModal(null)}
@@ -1445,6 +1636,7 @@ export default function App() {
           state={state}
           onSpin={spinDice}
           onEquip={equipDie}
+          onTutorial={() => setDiceStep(0)}
           onClose={() => setModal(null)}
         />
       ) : null}
@@ -1472,6 +1664,11 @@ export default function App() {
           cloudUrl={cloudUrl}
           cloudConflict={cloudConflict !== null}
           onResolveCloudConflict={resolveCloudConflict}
+          savedAt={savedAt}
+          onSaveNow={saveNow}
+          onSetNotation={setNotation}
+          onToggleHighContrast={toggleHighContrast}
+          onToggleReducedMotion={toggleReducedMotion}
           onConnectCloud={connectCloud}
           onDisconnectCloud={disconnectCloud}
           onReset={resetSave}
@@ -1482,6 +1679,7 @@ export default function App() {
       {modal === 'chronicle' ? (
         <ChronicleModal
           state={state}
+          recentEvents={eventLog}
           onClaimDaily={claimDailyReward}
           onClose={() => setModal(null)}
         />
@@ -1495,6 +1693,15 @@ export default function App() {
             setTutorialStep(0);
           }}
           onClose={() => setModal(null)}
+        />
+      ) : null}
+
+      {resetPrompt ? (
+        <ResetModal
+          kind={resetPrompt}
+          state={state}
+          onConfirm={resetPrompt === 'prestige' ? doPrestige : doPublish}
+          onClose={() => setResetPrompt(null)}
         />
       ) : null}
 
@@ -1520,6 +1727,28 @@ export default function App() {
           onNext={gardenNext}
           onPrev={gardenPrev}
           onClose={finishGardenTutorial}
+        />
+      ) : null}
+
+      {diceStep !== null && diceTutorialSteps[diceStep] ? (
+        <Tutorial
+          steps={diceTutorialSteps}
+          step={diceStep}
+          label="Mesa de Dados"
+          onNext={diceNext}
+          onPrev={dicePrev}
+          onClose={finishDiceTutorial}
+        />
+      ) : null}
+
+      {studioStep !== null && studioTutorialSteps[studioStep] ? (
+        <Tutorial
+          steps={studioTutorialSteps}
+          step={studioStep}
+          label="Estúdio"
+          onNext={studioNext}
+          onPrev={studioPrev}
+          onClose={finishStudioTutorial}
         />
       ) : null}
 

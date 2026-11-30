@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BuildingData, BuyAmount, GameState, UpgradeData } from '../types';
 import { formatNumber, formatRate } from '../utils/format';
 import {
+  MESA_ENXUTA_TYPE_LIMIT,
   RESOURCES,
   buildingCost,
   bulkCost,
@@ -9,6 +10,7 @@ import {
   getBuildingOutput,
   getMissingSynergyBuildings,
   getProdMultiplier,
+  getWeakestBuildingType,
   maxAffordable,
   sellRefund,
 } from '../utils/game';
@@ -54,6 +56,21 @@ function outputLabel(state: GameState, building: BuildingData): string {
   return parts.length > 0 ? parts.join(' · ') : 'sem produção';
 }
 
+/** Soma de todos os recursos por segundo que a próxima unidade adiciona. */
+function unitYield(state: GameState, building: BuildingData): number {
+  const buildingMult = state.buildingMultipliers[building.id] ?? 1;
+  return Object.values(building.yield)
+    .reduce((sum, amount) => sum + (amount ?? 0) * buildingMult * getProdMultiplier(state), 0);
+}
+
+/** Retorno por custo, normalizado por 1.000 do recurso pago. */
+function returnPerCost(state: GameState, building: BuildingData): number {
+  const owned = state.buildings[building.id] ?? 0;
+  const cost = buildingCost(building.baseCost, owned);
+  if (cost <= 0) return 0;
+  return (unitYield(state, building) / cost) * 1000;
+}
+
 export default function Shop({
   state,
   buildings,
@@ -67,7 +84,9 @@ export default function Shop({
 }: Props) {
   const [tab, setTab] = useState<'buildings' | 'upgrades'>('buildings');
   const [mode, setMode] = useState<Mode>('buy');
+  const [sort, setSort] = useState<'price' | 'roi'>('price');
   const [hover, setHover] = useState<Hover | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   // No celular não existe hover: os detalhes abrem no toque do botão ⓘ.
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -89,6 +108,13 @@ export default function Shop({
       showedLocked = true;
     }
   }
+
+  const sortedBuildings = sort === 'roi'
+    ? [...visibleBuildings].sort((a, b) => {
+      if (a.locked !== b.locked) return Number(a.locked) - Number(b.locked);
+      return returnPerCost(state, b.building) - returnPerCost(state, a.building);
+    })
+    : visibleBuildings;
 
   const renderTooltip = () => {
     if (!hover) return null;
@@ -114,6 +140,9 @@ export default function Shop({
           </div>
           <p className="tooltip-flavor">{building.flavor}</p>
           <div className="tooltip-line">Cada unidade: {perUnit}</div>
+          <div className="tooltip-line">
+            Retorno: {formatRate(returnPerCost(state, building))} de produção por 1K de {resourceLabel(building.costRes)}
+          </div>
           {owned > 0 ? <div className="tooltip-line">Total atual: {outputLabel(state, building)}</div> : null}
           <div className="tooltip-cost">
             Próxima: {formatNumber(buildingCost(building.baseCost, owned))} {resourceLabel(building.costRes)}
@@ -138,9 +167,28 @@ export default function Shop({
 
   const sellLabel = buyAmount === 'max' ? 'tudo' : `x${buyAmount}`;
   const activeSynergies = new Set(getActiveSynergies(state).map((synergy) => synergy.id));
+  const activeTypes = Object.values(state.buildings).filter((count) => count > 0).length;
+  const ruleActive = state.activeRule === 'fiveBuildings';
+  const ruleAtCap = ruleActive && activeTypes >= MESA_ENXUTA_TYPE_LIMIT;
+  const suggestedSale = ruleAtCap ? getWeakestBuildingType(state) : null;
 
   return (
-    <aside className="panel shop">
+    <aside
+      className="panel shop"
+      onTouchStart={(event) => {
+        touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        const touch = event.changedTouches[0];
+        if (!start || !touch) return;
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (Math.abs(dx) < 60 || Math.abs(dy) > 45) return;
+        setTab(dx < 0 ? 'upgrades' : 'buildings');
+      }}
+    >
       <div className="shop-tabs">
         <button
           type="button"
@@ -184,6 +232,33 @@ export default function Shop({
             </div>
           </div>
 
+          {ruleActive ? (
+            <div className={`rule-banner${ruleAtCap ? ' at-cap' : ''}`}>
+              <strong>Mesa Enxuta</strong>
+              <span>{activeTypes}/{MESA_ENXUTA_TYPE_LIMIT} tipos em uso</span>
+              <span className="rule-banner-hint">
+                {ruleAtCap
+                  ? 'Venda um tipo inteiro para abrir espaço para outro.'
+                  : 'Cada tipo novo ocupa uma vaga até o fim da campanha.'}
+              </span>
+              {suggestedSale ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost rule-sell"
+                  onClick={() => {
+                    const confirmed = window.confirm(
+                      `Vender todas as ${suggestedSale.owned} unidades de ${suggestedSale.name}?\n\n`
+                      + `Isso devolve ${formatNumber(suggestedSale.refund)} e abre uma vaga de tipo.`,
+                    );
+                    if (confirmed) onSellBuilding(suggestedSale.id, 'max');
+                  }}
+                >
+                  Vender {suggestedSale.name} ({suggestedSale.owned})
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="shop-toolbar">
             <div className="trade-mode">
               <button
@@ -201,6 +276,13 @@ export default function Shop({
                 Vender
               </button>
             </div>
+            <label className="shop-sort">
+              Ordenar
+              <select value={sort} onChange={(event) => setSort(event.target.value as 'price' | 'roi')}>
+                <option value="price">Preço</option>
+                <option value="roi">Melhor retorno</option>
+              </select>
+            </label>
             <div className="buy-amounts">
               {BUY_AMOUNTS.map((amount) => (
                 <button
@@ -216,7 +298,7 @@ export default function Shop({
           </div>
 
           <div className="shop-scroll">
-            {visibleBuildings.map(({ building, locked }) => {
+            {sortedBuildings.map(({ building, locked }) => {
               const owned = state.buildings[building.id] ?? 0;
               const affordableCount = maxAffordable(building.baseCost, owned, state[building.costRes]);
               const amount = buyAmount === 'max' ? affordableCount : buyAmount;
@@ -228,12 +310,15 @@ export default function Shop({
               );
               const selling = mode === 'sell';
               const sellable = selling && owned > 0;
-              const canAct = selling ? sellable : !locked && amount > 0 && state[building.costRes] >= total;
+              const ruleBlocked = !selling && ruleAtCap && owned === 0;
+              const canAct = selling
+                ? sellable
+                : !locked && !ruleBlocked && amount > 0 && state[building.costRes] >= total;
 
               return (
                 <div
                   key={building.id}
-                  className={`building-row${locked ? ' locked' : ''}${canAct ? (selling ? ' selling' : ' affordable') : ''}`}
+                  className={`building-row${locked ? ' locked' : ''}${ruleBlocked ? ' rule-blocked' : ''}${suggestedSale?.id === building.id ? ' suggested-sale' : ''}${canAct ? (selling ? ' selling' : ' affordable') : ''}`}
                   onClick={() => {
                     if (!canAct) return;
                     if (selling) onSellBuilding(building.id, buyAmount);
@@ -260,7 +345,15 @@ export default function Shop({
                       <span className="row-name">{locked ? '???' : building.name}</span>
                       {!locked && owned > 0 ? <span className="row-count">x{owned}</span> : null}
                     </div>
-                    <div className="row-desc">{locked ? building.reqHint : building.desc}</div>
+                    <div className="row-desc">
+                      {locked
+                        ? building.reqHint
+                        : ruleBlocked
+                          ? `Mesa Enxuta cheia (${MESA_ENXUTA_TYPE_LIMIT} tipos). Venda um tipo inteiro para abrir espaço.`
+                          : suggestedSale?.id === building.id
+                            ? `${building.desc} · menor contribuição agora, sugerida para troca.`
+                            : building.desc}
+                    </div>
                     {!locked && owned > 0 ? (
                       <div className="row-yield">{outputLabel(state, building)}</div>
                     ) : null}
@@ -272,6 +365,9 @@ export default function Shop({
                           Próxima: {formatNumber(buildingCost(building.baseCost, owned))}{' '}
                           {resourceLabel(building.costRes)}
                           {owned > 0 ? ` · produção x${state.buildingMultipliers[building.id] ?? 1}` : ''}
+                        </span>
+                        <span>
+                          Retorno: {formatRate(returnPerCost(state, building))} por 1K de {resourceLabel(building.costRes)}
                         </span>
                       </div>
                     ) : null}
@@ -306,10 +402,10 @@ export default function Shop({
                         </>
                       ) : (
                         <>
-                          <span className={`row-cost${canAct ? ' ok' : ''}`}>
+                          <span className={`row-cost${canAct ? ' ok' : ''} res-${building.costRes}`}>
                             {amount > 0 ? formatNumber(total) : '—'}
                           </span>
-                          <span className="row-res">{resourceLabel(building.costRes)}</span>
+                          <span className={`row-res res-${building.costRes}`}>{resourceLabel(building.costRes)}</span>
                           {amount > 1 ? <span className="row-amount">x{amount}</span> : null}
                         </>
                       )}
@@ -365,7 +461,7 @@ export default function Shop({
                         <span className="upgrade-name">{upgrade.name}</span>
                         <span className="upgrade-desc">{upgrade.desc}</span>
                       </span>
-                      <span className="upgrade-price">
+                      <span className={`upgrade-price res-${upgrade.costRes}`}>
                         {formatNumber(upgrade.cost)}
                         <small>{resourceLabel(upgrade.costRes)}</small>
                       </span>

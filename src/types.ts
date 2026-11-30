@@ -2,6 +2,9 @@ export type ResourceType = 'players' | 'gold' | 'dice' | 'inspiration' | 'fate';
 
 export type BuyAmount = 1 | 10 | 100 | 'max';
 
+/** Como os números grandes aparecem na interface. */
+export type NumberNotation = 'short' | 'scientific' | 'full';
+
 export type ModalId = 'prestige' | 'publish' | 'editora' | 'artifice' | 'minigame' | 'achievements' | 'stats' | 'settings' | 'garden' | 'studio' | 'help' | 'familiar' | 'festival' | 'pantheon' | 'research' | 'advisor' | 'chronicle';
 
 export type Production = Record<ResourceType, number>;
@@ -203,6 +206,12 @@ export interface GameState {
   /** Goblins expulsos na vida, permanente como as conquistas. */
   pestsExpelled: number;
   achievements: string[];
+  /** Conquistas-sombra: escondidas até serem desbloqueadas; não dão fama. */
+  shadowAchievements: string[];
+  /** Preferências de exibição, gravadas junto com o save. */
+  notation: NumberNotation;
+  highContrast: boolean;
+  reducedMotion: boolean;
   goldenDiceCollected: number;
   diceRolls: number;
   playTime: number;
@@ -224,7 +233,7 @@ export interface GameState {
   pantheon: (string | null)[];
   /** Linha de pesquisa do Centro de Pesquisa; permanente como as bênçãos. */
   research: ResearchState;
-  /** Larvas da Taverna Faminta agarradas agora; guardam o que sugam. */
+  /** Larvas da Taverna Insaciável agarradas agora; guardam o que sugam. */
   larvae: Larva[];
   /** Larvas estouradas na vida, permanente como as conquistas. */
   larvaePopped: number;

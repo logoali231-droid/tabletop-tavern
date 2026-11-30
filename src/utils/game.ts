@@ -44,6 +44,8 @@ import {
   StudioUpgradeData,
   SynergyData,
 } from '../types';
+import { shadowAchievementsData } from '../data/shadowAchievements';
+import { milestoneTiers } from '../data/milestones';
 import { formatNumber } from './format';
 
 /** Cópia do save com que a sessão começou: rede de segurança se o principal quebrar. */
@@ -131,9 +133,9 @@ export const PEST_MAX_REWARD_MINUTES = 10;
 export const PEST_ARTIFICER_CHANCE = 0.15;
 /** Bênção que abre o Centro de Pesquisa. */
 export const RESEARCH_CENTER_ID = 'researchCenter';
-/** Projeto que liberta a Taverna Faminta. */
-export const RESEARCH_HUNGER_ID = 'umaMente';
-/** Larvas da Taverna Faminta: até 8, cada uma suga 4% dos jogadores (multiplicativo). */
+/** Projeto que liberta a Taverna Insaciável. */
+export const RESEARCH_HUNGER_ID = 'fomeColetiva';
+/** Larvas da Taverna Insaciável: até 8, cada uma suga 4% dos jogadores (multiplicativo). */
 export const LARVA_MAX = 8;
 export const LARVA_DRAIN = 0.04;
 /** Estourar uma larva devolve o que ela guardou com 10% de juros. */
@@ -185,6 +187,9 @@ export const FOREMAN_LEVELS: { level: number; cost: number; name: string; desc: 
   },
 ];
 
+/** Tipos simultâneos permitidos pela regra Mesa Enxuta. */
+export const MESA_ENXUTA_TYPE_LIMIT = 6;
+
 /** Regras opcionais de campanha: cada conclusão vale um bônus permanente. */
 export const CAMPAIGN_RULES: CampaignRuleData[] = [
   {
@@ -200,8 +205,8 @@ export const CAMPAIGN_RULES: CampaignRuleData[] = [
     id: 'fiveBuildings',
     name: 'Mesa Enxuta',
     icon: '/icons/tavern.svg',
-    desc: 'Só cinco tipos de construção podem existir ao mesmo tempo na campanha.',
-    restriction: 'Até 5 tipos de construção',
+    desc: 'Só seis tipos de construção podem existir ao mesmo tempo na campanha; vender um tipo inteiro abre espaço para outro.',
+    restriction: 'Até 6 tipos de construção',
     prodBonus: 0.4,
     fateBonus: 0,
   },
@@ -263,6 +268,10 @@ export function createInitialState(): GameState {
     artificerDice: 0, artificerEarned: 0, masteryLevels: {},
     pest: null, pestsExpelled: 0,
     achievements: [],
+    shadowAchievements: [],
+    notation: 'short',
+    highContrast: false,
+    reducedMotion: false,
     advisorUnlocked: false,
     goldenDiceCollected: 0,
     diceRolls: 0,
@@ -673,6 +682,93 @@ export function getGoldClickValue(state: GameState): number {
   return getProduction(state).gold * 0.02;
 }
 
+export interface NextMilestone {
+  buildingId: string;
+  name: string;
+  icon: string;
+  resource: ResourceType;
+  owned: number;
+  target: number;
+  cost: number;
+  seconds: number | null;
+}
+
+/** Próximo marco de quantidade de uma construção já possuída. */
+export function getNextBuildingMilestone(state: GameState): NextMilestone | null {
+  const production = getProduction(state);
+  const options: NextMilestone[] = [];
+
+  buildingsData.forEach((building, index) => {
+    const owned = state.buildings[building.id] ?? 0;
+    if (owned <= 0) return;
+    const target = milestoneTiers(index).find((tier) => tier > owned);
+    if (!target) return;
+    const missing = target - owned;
+    const cost = bulkCost(building.baseCost, owned, missing);
+    const income = production[building.costRes];
+    options.push({
+      buildingId: building.id,
+      name: building.name,
+      icon: building.icon,
+      resource: building.costRes,
+      owned,
+      target,
+      cost,
+      seconds: income > 0 ? Math.max(0, cost - state[building.costRes]) / income : null,
+    });
+  });
+
+  if (options.length === 0) return null;
+  const reachable = options.filter((option) => option.seconds !== null);
+  if (reachable.length > 0) {
+    return reachable.reduce((best, option) => ((option.seconds ?? Infinity) < (best.seconds ?? Infinity) ? option : best));
+  }
+  return options.reduce((best, option) => (option.cost < best.cost ? option : best));
+}
+
+export interface WeakBuildingType {
+  id: string;
+  name: string;
+  icon: string;
+  owned: number;
+  refund: number;
+  /** Fração relativa da produção total que esse tipo segura. */
+  share: number;
+}
+
+/**
+ * Tipo que menos contribui para a produção atual. A Mesa Enxuta usa isto para
+ * sugerir qual venda abre espaço sem tirar o motor principal da taverna.
+ */
+export function getWeakestBuildingType(state: GameState): WeakBuildingType | null {
+  const total = getProduction(state);
+  const resources = RESOURCE_IDS.filter((resource) => total[resource] > 0);
+  const owned = buildingsData.filter((building) => (state.buildings[building.id] ?? 0) > 0);
+  if (owned.length === 0) return null;
+
+  const ranked = owned.map((building) => {
+    const output = getBuildingOutput(state, building);
+    let share = 0;
+    for (const resource of resources) {
+      share += (output[resource] ?? 0) / total[resource];
+    }
+    const count = state.buildings[building.id] ?? 0;
+    return {
+      id: building.id,
+      name: building.name,
+      icon: building.icon,
+      owned: count,
+      refund: sellRefund(building.baseCost, count, count),
+      share: resources.length > 0 ? share / resources.length : 0,
+    };
+  });
+
+  return ranked.reduce((weakest, option) => {
+    if (option.share !== weakest.share) return option.share < weakest.share ? option : weakest;
+    return option.owned < weakest.owned ? option : weakest;
+  });
+}
+
 export function buildingCost(baseCost: number, owned: number): number {
   return Math.floor(baseCost * Math.pow(COST_GROWTH, owned));
 }
@@ -770,8 +866,18 @@ export function applyAchievements(state: GameState): GameState {
       unlocked.push(achievement.id);
     }
   }
-  if (unlocked.length === 0) return base;
-  return { ...base, achievements: [...base.achievements, ...unlocked] };
+  const withNormal = unlocked.length === 0
+    ? base
+    : { ...base, achievements: [...base.achievements, ...unlocked] };
+
+  // Conquistas-sombra são checadas depois das normais e nunca dão fama.
+  const shadows = new Set(withNormal.shadowAchievements);
+  const freshShadow = shadowAchievementsData
+    .filter((achievement) => !shadows.has(achievement.id) && achievement.req(withNormal))
+    .map((achievement) => achievement.id);
+  return freshShadow.length === 0
+    ? withNormal
+    : { ...withNormal, shadowAchievements: [...withNormal.shadowAchievements, ...freshShadow] };
 }
 
 /** Buys one permanent level of an Estúdio de Ideias manuscript. */
@@ -836,6 +942,10 @@ export function prestigeReset(state: GameState): GameState {
     masteryLevels: { ...state.masteryLevels },
     pestsExpelled: state.pestsExpelled,
     achievements: [...state.achievements],
+    shadowAchievements: [...state.shadowAchievements],
+    notation: state.notation,
+    highContrast: state.highContrast,
+    reducedMotion: state.reducedMotion,
     diceSet: [...state.diceSet],
     equippedDie: state.equippedDie,
     studioLevels: { ...state.studioLevels },
@@ -915,6 +1025,10 @@ export function publishReset(state: GameState): GameState {
     pestsExpelled: state.pestsExpelled,
     bossesDefeated: state.bossesDefeated,
     achievements: [...state.achievements],
+    shadowAchievements: [...state.shadowAchievements],
+    notation: state.notation,
+    highContrast: state.highContrast,
+    reducedMotion: state.reducedMotion,
     diceSet: [...state.diceSet],
     equippedDie: state.equippedDie,
     studioLevels: { ...state.studioLevels },
@@ -965,10 +1079,10 @@ export function tryBuyBuilding(state: GameState, id: string, amount: BuyAmount):
     ? maxAffordable(building.baseCost, owned, state[building.costRes])
     : amount;
   if (count <= 0) return null;
-  // Regra Mesa Enxuta: só cinco tipos diferentes de construção na campanha.
+  // Regra Mesa Enxuta: um teto de tipos diferentes na campanha.
   if (state.activeRule === 'fiveBuildings' && owned === 0) {
     const types = Object.values(state.buildings).filter((value) => value > 0).length;
-    if (types >= 5) return null;
+    if (types >= MESA_ENXUTA_TYPE_LIMIT) return null;
   }
 
   const cost = bulkCost(building.baseCost, owned, count);
@@ -2166,7 +2280,7 @@ export function expelPest(
 }
 
 /* ------------------------------------------------------------------ */
-/* Centro de Pesquisa e a Taverna Faminta                              */
+/* Centro de Pesquisa e a Taverna Insaciável                           */
 /* ------------------------------------------------------------------ */
 
 /** A bênção do Centro de Pesquisa foi comprada nesta saga? */
@@ -2246,12 +2360,12 @@ export function finishResearch(state: GameState, id: string): GameState {
     : next;
 }
 
-/** Uma Só Mente done: a taverna está faminta e as larvas podem aparecer. */
+/** Fome Coletiva concluída: a taverna está insaciável e as larvas podem aparecer. */
 export function isTavernHungry(state: GameState): boolean {
   return state.research.done.includes(RESEARCH_HUNGER_ID);
 }
 
-/** Fração dos jogadores sugada pelas larvas, multiplicativa como no Grandmapocalypse. */
+/** Fração dos jogadores sugada pelas larvas, multiplicativa entre as larvas. */
 export function getLarvaDrain(state: GameState): number {
   const count = state.larvae?.length ?? 0;
   return count === 0 ? 0 : 1 - (1 - LARVA_DRAIN) ** count;

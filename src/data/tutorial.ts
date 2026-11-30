@@ -15,6 +15,58 @@ export const TUTORIAL_KEY = 'tabletop-tavern-tutorial-v1';
 /** Separate flag for the Grimório tour, so the two never share progress. */
 export const GARDEN_TUTORIAL_KEY = 'tabletop-tavern-garden-tutorial-v1';
 
+/** Micro-tours de 3–4 passos para sistemas que já têm tela própria. */
+export const DICE_TUTORIAL_KEY = 'tabletop-tavern-dice-tutorial-v1';
+export const STUDIO_TUTORIAL_KEY = 'tabletop-tavern-studio-tutorial-v1';
+
+/** Tour curto do D20: abre na primeira visita e volta pelo botão Tutorial. */
+export const diceTutorialSteps: TutorialStep[] = [
+  {
+    title: 'A Mesa de Dados',
+    modal: 'minigame',
+    text: 'O D20 é um bônus de sorte: você paga dados, rola e recebe ouro, inspiração, produção temporária ou Destino. Não é obrigatório para progredir — é uma aposta com saldo.',
+  },
+  {
+    title: 'Rolar e vantagem',
+    modal: 'minigame',
+    target: '.dice-stage',
+    text: 'Rolar custa alguns dados; vantagem rola dois d20 e usa o melhor. O custo cresce com os dados que você já ganhou, então role quando o saldo estiver confortável.',
+  },
+  {
+    title: 'As faixas do d20',
+    modal: 'minigame',
+    target: '.dice-outcomes',
+    text: '1 é falha, 2–10 paga ouro, 11–15 paga inspiração, 16+ dá produção x3 e 20 é crítico. Cada dado equipado muda a faixa de crítico e a frequência dos Dados Dourados.',
+  },
+  {
+    title: 'Equipar um dado',
+    modal: 'minigame',
+    target: '.die-grid',
+    text: 'A coleção tem seis dados. Equipe o que combina com o seu momento: mais clique, mais crítico ou mais Dados Dourados. Este tutorial fica no botão Tutorial da tela.',
+  },
+];
+
+/** Tour curto do Estúdio: inspiração tem destino claro. */
+export const studioTutorialSteps: TutorialStep[] = [
+  {
+    title: 'O Estúdio de Ideias',
+    modal: 'studio',
+    text: 'Aqui a inspiração vira melhoria permanente. Diferente das construções, os níveis do Estúdio nunca são perdidos em campanhas ou publicações.',
+  },
+  {
+    title: 'Cinco manuscritos',
+    modal: 'studio',
+    target: '.studio-grid',
+    text: 'Rascunho Eterno dá produção global, Punho Criativo dá clique, Fluxo de Ideias dá mais inspiração, Sorte Escrita acelera Dados Dourados e Roteiro Afiado acelera tramas.',
+  },
+  {
+    title: 'Sem limite de nível',
+    modal: 'studio',
+    target: '.studio-grid',
+    text: 'Cada nível custa mais inspiração que o anterior, mas não há teto. Se estiver em dúvida no começo, alterne entre produção e clique: os dois crescem juntos.',
+  },
+];
+
 export const tutorialSteps: TutorialStep[] = [
   {
     title: 'Bem-vindo à Tabletop Tavern',

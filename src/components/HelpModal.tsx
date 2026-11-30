@@ -48,7 +48,7 @@ export default function HelpModal({ onStartTutorial, onClose }: Props) {
       <p className="credit-note">
         <strong>Altamente inspirado em Cookie Clicker.</strong> Este não é um idle genérico: construções,
         melhorias, dados dourados, conquistas e o prestígio seguem a escola do clássico de Orteil e
-        Dashnet — a Taverna Faminta é a nossa versão dos wrinklers. Projeto de fã, sem afiliação com
+        Dashnet — a Taverna Insaciável e suas larvas são ideia própria. Projeto de fã, sem afiliação com
         os criadores.
       </p>
 

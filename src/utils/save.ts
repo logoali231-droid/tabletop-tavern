@@ -154,11 +154,19 @@ function normalizeFestival(raw: unknown): { month: string; points: number; claim
 
 function normalizeResearch(raw: unknown): ResearchState {
   const parsed = (raw ?? {}) as { active?: unknown; startedAt?: unknown; done?: unknown };
-  const done = stringArray(parsed.done).filter((id) => researchData.some((project) => project.id === id));
-  const active = typeof parsed.active === 'string'
-    && researchData.some((project) => project.id === parsed.active)
-    && !done.includes(parsed.active)
-    ? parsed.active
+  // Id antigo da pesquisa final: saves anteriores à renomeação continuam válidos.
+  const legacy = (id: unknown): string | null => (
+    id === 'umaMente' ? RESEARCH_HUNGER_ID : typeof id === 'string' ? id : null
+  );
+  const done = stringArray(parsed.done)
+    .map(legacy)
+    .filter((id): id is string => typeof id === 'string')
+    .filter((id) => researchData.some((project) => project.id === id));
+  const activeId = legacy(parsed.active);
+  const active = typeof activeId === 'string'
+    && researchData.some((project) => project.id === activeId)
+    && !done.includes(activeId)
+    ? activeId
     : null;
   return {
     active,
@@ -238,6 +246,10 @@ export function normalizeSave(raw: unknown): GameState | null {
     pest: null,
     pestsExpelled: Math.max(0, Math.floor(finite(parsed.pestsExpelled))),
     achievements: stringArray(parsed.achievements),
+    shadowAchievements: stringArray(parsed.shadowAchievements),
+    notation: parsed.notation === 'scientific' || parsed.notation === 'full' ? parsed.notation : 'short',
+    highContrast: parsed.highContrast === true,
+    reducedMotion: parsed.reducedMotion === true,
     goldenDiceCollected: finite(parsed.goldenDiceCollected),
     diceRolls: finite(parsed.diceRolls),
     playTime: finite(parsed.playTime),

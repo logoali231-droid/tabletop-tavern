@@ -1479,7 +1479,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
     name: 'Centro de Pesquisa',
     cost: 10,
     group: 'Pesquisa',
-    desc: 'Abre a linha de pesquisa da taverna, que termina em Uma Só Mente e na Taverna Faminta.',
+    desc: 'Abre a linha de pesquisa da taverna, que termina em Fome Coletiva e na Taverna Insaciável.',
     icon: '/icons/scroll.svg',
     req: (s) => s.campaigns >= 1
       && Object.values(s.buildings).filter((count) => count > 0).length >= 7
@@ -2477,7 +2477,7 @@ export const festivalTiersData: FestivalTierData[] = [
 
 /**
  * Linha de pesquisa do Centro de Pesquisa. Cinco projetos em ordem, cada um com
- * custo em recurso e tempo real; o último liberta a Taverna Faminta.
+ * custo em recurso e tempo real; o último liberta a Taverna Insaciável.
  */
 export const researchData: ResearchData[] = [
   {
@@ -2513,10 +2513,10 @@ export const researchData: ResearchData[] = [
     minutes: 5,
   },
   {
-    id: 'umaMente',
-    name: 'Uma Só Mente',
+    id: 'fomeColetiva',
+    name: 'Fome Coletiva',
     icon: '/icons/fate.svg',
-    desc: 'Todos os clientes pensam a mesma coisa ao mesmo tempo. A taverna sente fome.',
+    desc: 'Todos os clientes sentem a mesma fome ao mesmo tempo. A taverna não se contenta mais.',
     cost: { resource: 'gold', amount: 50000 },
     minutes: 6,
   },

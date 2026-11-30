@@ -41,14 +41,14 @@ test('publicar mantém o Conselheiro de quem já o tinha', () => {
   assert.equal(published.advisorUnlocked, true);
 });
 
-test('as larvas (wrinklers) só existem depois da bênção do Centro de Pesquisa', () => {
+test('as larvas só existem depois da bênção do Centro de Pesquisa', () => {
   const withoutCenter = { ...createInitialState(), playersEarned: 1e9 };
   assert.equal(startResearch(withoutCenter, RESEARCH_HUNGER_ID), null);
   assert.equal(spawnLarva(withoutCenter), null);
   assert.equal(isTavernHungry(withoutCenter), false);
 });
 
-test('a linha de pesquisa termina em Uma Só Mente e libera as larvas', () => {
+test('a linha de pesquisa termina em Fome Coletiva e libera as larvas', () => {
   const previous = researchData.filter((project) => project.id !== RESEARCH_HUNGER_ID).map((project) => project.id);
   const state = {
     ...createInitialState(),
