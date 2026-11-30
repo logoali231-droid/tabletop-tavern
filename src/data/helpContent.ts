@@ -219,7 +219,7 @@ export const helpSections: HelpSection[] = [
       {
         label: 'Destino',
         text: 'Só vem de resets, tramas e eventos. Compra bênçãos e nunca é perdido ao resetar; o total histórico também conta para o Panteão.',
-        example: 'Um reset com 800 mil jogadores rende 2 Destino; com 2,7 milhões, rende 3.',
+        example: 'Cada década de jogadores ganhos rende 1 Destino: 100 mil valem 1, 1 milhão vale 2, 10 milhões valem 3.'
       },
     ],
   },
@@ -470,8 +470,8 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Como funciona',
-        text: 'Resetar a campanha troca jogadores, ouro, dados, inspiração e construções por pontos de Destino. A produção, as melhorias e as conquistas ficam; as construções e recursos voltam ao zero.',
-        example: 'Com 800 mil jogadores ganhos, um reset rende 2 Destino; com 2,7 milhões, 3.',
+        text: 'Resetar a campanha troca jogadores, ouro, dados, inspiração e construções por pontos de Destino. Cada década de jogadores ganhos na campanha vale 1 ponto, então o ganho cresce devagar: a produção, as melhorias e as conquistas ficam; as construções e recursos voltam ao zero.',
+        example: 'Com 1 milhão de jogadores ganhos, um reset rende 2 Destino; com 10 milhões, 3. O Destino vindo de construções é limitado a uma campanha a cada 12 horas.'
       },
       {
         label: 'O que o Destino compra',

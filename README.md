@@ -143,14 +143,18 @@ final — bom para comparar cenários em planilha. A tabela abaixo é uma foto d
 
 | Regra | 1ª campanha | 10ª campanha | Resets | Publicações | Tempo morto |
 | --- | --- | --- | --- | --- | --- |
-| Campanha livre | 47m | 2h48 | 31 | 3 | 36m |
-| Mãos Atadas | 58m | 2h28 | 60 | 6 | 41m |
-| Mesa Enxuta | 47m | 1h50 | 60 | 6 | 1h17 |
-| Fé Nua | 47m | 2h25 | 54 | 5 | 20m |
+| Campanha livre | 58m | 3h33 | 20 | 2 | 34m |
+| Mãos Atadas | 1h10 | 2h58 | 23 | 2 | 60m |
+| Mesa Enxuta | 58m | 2h12 | 22 | 2 | 3h14 |
+| Fé Nua | 58m | 3h18 | 23 | 2 | 40m |
 
-A Mesa Enxuta estava sendo subestimada: a política antiga escolhia um tipo novo,
-a regra recusava e o ciclo inteiro desistia de comprar. Agora a política respeita
-o teto de 6 tipos, e o tempo morto caiu de 5h26 para 1h17. Use a tabela como
+O Destino por campanha cresce **uma década por ponto**: 100 mil jogadores
+rendem 1, 1 milhão rende 2, 10 milhões rendem 3. A curva é logarítmica de
+propósito — uma campanha muito funda paga dezenas de Destino, nunca milhares —
+e o Destino passivo das construções é limitado a uma campanha a cada 12h. Por
+isso o tempo morto da Mesa Enxuta subiu: o simulador só reseta ao juntar 3
+Destino, e agora isso exige 10 milhões de jogadores na campanha. Na prática o
+painel libera o reset com 1 Destino, e a regra não muda. Use a tabela como
 comparação entre cenários, não como nota de balanceamento absoluta.
 
 ## Preferências e acessibilidade

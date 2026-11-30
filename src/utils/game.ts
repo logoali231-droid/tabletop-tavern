@@ -140,10 +140,10 @@ export const LEGEND_FATE_BONUS = 0.05;
 /** Pontos da Editora que cada publicação de saga rende. */
 export const PUBLICATIONS_PER_PUBLISH = 3;
 /**
- * Destino vindo de construções nunca passa de uma campanha a cada 30s, para o
+ * Destino vindo de construções nunca passa de uma campanha a cada 12h, para o
  * reset continuar sendo a fonte principal no fim do jogo.
  */
-export const FATE_YIELD_CAP_SECONDS = 30;
+export const FATE_YIELD_CAP_SECONDS = 12 * 3600;
 /** Mesa ao Vivo (boss) timing, in seconds. */
 export const BOSS_FIRST_DELAY = 90;
 export const BOSS_INTERVAL_MIN = 240;
@@ -935,8 +935,10 @@ export function sellRefund(baseCost: number, owned: number, amount: number): num
 export const FATE_PLAYERS_PER_POINT = 100000;
 
 /**
- * Destino por campanha cresce com raiz cúbica: cada década de jogadores vale só
- * ~2x de Destino, então bênçãos continuam sendo uma decisão a longo prazo.
+ * Destino por campanha cresce uma década por ponto: 100 mil jogadores valem 1,
+ * 1 milhão vale 2, 10 milhões valem 3. A curva logarítmica impede que uma
+ * campanha muito funda pague milhares de Destino de uma vez — a árvore de 47
+ * bênçãos é uma meta de muitas campanhas, não de uma.
  */
 /** +5% de produção global por Lenda publicada. */
 export function getLegendProdBonus(state: GameState): number {
@@ -948,7 +950,7 @@ export function getLegendFateBonus(state: GameState): number {
   return 1 + LEGEND_FATE_BONUS * state.legends;
 }
 
-/** Bênção do Amplificador + Lendas, aplicadas à raiz do Destino. */
+/** Bênção do Amplificador + Lendas, aplicadas ao ganho de Destino. */
 function getFateGainMultiplier(state: GameState): number {
   return (hasBlessing(state, 'fateAmplifier') ? 1.25 : 1)
     * getLegendFateBonus(state)
@@ -957,20 +959,21 @@ function getFateGainMultiplier(state: GameState): number {
 }
 
 export function getFateGain(state: GameState): number {
-  // O epsilon evita que um cubo exato (ex.: 1000) caia para 9.999… e perca um ponto.
-  const cube = Math.cbrt(state.playersEarned / FATE_PLAYERS_PER_POINT) + 1e-9;
-  return Math.floor(cube * getFateGainMultiplier(state));
+  const scaled = Math.max(0, state.playersEarned) * getFateGainMultiplier(state);
+  if (scaled < FATE_PLAYERS_PER_POINT) return 0;
+  // O epsilon evita que uma potência exata (ex.: 1e6) caia para 0.999… e perca o ponto.
+  return Math.floor(Math.log10(scaled / FATE_PLAYERS_PER_POINT) + 1e-9) + 1;
 }
 
-/** Total de jogadores que a campanha atual precisa para o próximo ponto de Destino. */
+/** Jogadores que a campanha atual precisa para o próximo ponto de Destino. */
 export function getNextFatePlayers(state: GameState): number {
   const target = getFateGain(state) + 1;
-  return Math.ceil(FATE_PLAYERS_PER_POINT * (target / getFateGainMultiplier(state)) ** 3);
+  return Math.ceil((FATE_PLAYERS_PER_POINT * 10 ** (target - 1)) / getFateGainMultiplier(state));
 }
 
-/** Teto de Destino passivo por segundo, atrelado ao ganho da campanha atual. */
+/** Teto de Destino passivo por segundo: no máximo uma campanha a cada 12h. */
 export function getFateYieldCap(state: GameState): number {
-  return Math.max(0.1, getFateGain(state) / FATE_YIELD_CAP_SECONDS);
+  return getFateGain(state) / FATE_YIELD_CAP_SECONDS;
 }
 
 export function unlockDice(state: GameState): GameState {

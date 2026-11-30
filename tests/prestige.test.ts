@@ -5,7 +5,10 @@ import {
   CAMPAIGN_RULES,
   createInitialState,
   getFateGain,
+  getFateYieldCap,
   getLegendGain,
+  getNextFatePlayers,
+  getProduction,
   prestigeReset,
   publishReset,
 } from '../src/utils/game';
@@ -51,6 +54,41 @@ test('prestígio conta a campanha e paga o Destino da saga', () => {
   assert.equal(next.campaigns, state.campaigns + 1);
   assert.equal(next.fate, state.fate + gained);
   assert.equal(next.fateEarned, state.fateEarned + gained);
+});
+
+test('o Destino por campanha cresce uma década por ponto', () => {
+  const state = createInitialState();
+  const at = (playersEarned: number) => getFateGain({ ...state, playersEarned });
+
+  assert.equal(at(0), 0);
+  assert.equal(at(99_999), 0);
+  assert.equal(at(100_000), 1);
+  assert.equal(at(999_999), 1);
+  assert.equal(at(1_000_000), 2);
+  assert.equal(at(10_000_000), 3);
+  assert.equal(at(1e18), 14);
+});
+
+test('o próximo Destino pede a próxima década de jogadores', () => {
+  const state = { ...createInitialState(), playersEarned: 100_000 };
+  assert.equal(getFateGain(state), 1);
+  assert.equal(getNextFatePlayers(state), 1_000_000);
+
+  const deeper = { ...createInitialState(), playersEarned: 10_000_000 };
+  assert.equal(getFateGain(deeper), 3);
+  assert.equal(getNextFatePlayers(deeper), 100_000_000);
+});
+
+test('o Destino passivo não passa de uma campanha a cada 12h', () => {
+  const state = {
+    ...createInitialState(),
+    playersEarned: 1e9,
+    buildings: { fateThrone: 100 },
+  };
+  const cap = getFateYieldCap(state);
+  assert.ok(cap > 0);
+  assert.ok(getProduction(state).fate <= cap + 1e-9);
+  assert.ok(cap * 12 * 3600 <= getFateGain(state) + 1e-9);
 });
 
 test('prestígio zera a corrida e preserva o que é permanente', () => {
