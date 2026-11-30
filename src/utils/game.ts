@@ -140,8 +140,9 @@ export const LEGEND_FATE_BONUS = 0.05;
 /** Pontos da Editora que cada publicação de saga rende. */
 export const PUBLICATIONS_PER_PUBLISH = 3;
 /**
- * Destino vindo de construções nunca passa de uma campanha a cada 12h, para o
- * reset continuar sendo a fonte principal no fim do jogo.
+ * Destino passivo rende uma campanha a cada 12h: os bônus de produção (Panteão,
+ * festival, familiar) entram em cima, mas a base continua pequena para o reset
+ * ser a fonte principal no fim do jogo.
  */
 export const FATE_YIELD_CAP_SECONDS = 12 * 3600;
 /** Mesa ao Vivo (boss) timing, in seconds. */
@@ -761,6 +762,9 @@ export function getProduction(state: GameState): Production {
       total[resource as ResourceType] += amount ?? 0;
     }
   }
+  // Destino passivo: a taxa do teto é a própria base. Construções de Destino
+  // somam pontos por campanha, não Destino por segundo.
+  total.fate = getFateYieldCap(state);
   total.players *= getEditoraPlayersBonus(state);
   total.players *= getPestPenalty(state);
   total.players *= 1 - getLarvaDrain(state);
@@ -777,8 +781,6 @@ export function getProduction(state: GameState): Production {
   if (ruleProd !== 1) {
     for (const resource of RESOURCE_IDS) total[resource] *= ruleProd;
   }
-  // Destino passivo é limitado para o reset continuar valendo a pena.
-  total.fate = Math.min(total.fate, getFateYieldCap(state));
   return total;
 }
 
@@ -950,7 +952,18 @@ export function getLegendFateBonus(state: GameState): number {
   return 1 + LEGEND_FATE_BONUS * state.legends;
 }
 
-/** Bênção do Amplificador + Lendas, aplicadas ao ganho de Destino. */
+/**
+ * Bônus de Destino das construções: cada tipo construído soma +1 ponto ao ganho
+ * de toda campanha. Conta uma vez por tipo, para multiplicar cópias não virarem
+ * uma máquina de Destino.
+ */
+export function getFateBuildingBonus(state: GameState): number {
+  return buildingsData.filter(
+    (building) => building.givesFatePoint && (state.buildings[building.id] ?? 0) > 0,
+  ).length;
+}
+
+/** Bênção do Amplificador + Lendas + Editora + regras, aplicadas ao ganho de Destino. */
 function getFateGainMultiplier(state: GameState): number {
   return (hasBlessing(state, 'fateAmplifier') ? 1.25 : 1)
     * getLegendFateBonus(state)
@@ -959,19 +972,26 @@ function getFateGainMultiplier(state: GameState): number {
 }
 
 export function getFateGain(state: GameState): number {
-  const scaled = Math.max(0, state.playersEarned) * getFateGainMultiplier(state);
-  if (scaled < FATE_PLAYERS_PER_POINT) return 0;
+  const players = Math.max(0, state.playersEarned);
+  if (players < FATE_PLAYERS_PER_POINT) return 0;
   // O epsilon evita que uma potência exata (ex.: 1e6) caia para 0.999… e perca o ponto.
-  return Math.floor(Math.log10(scaled / FATE_PLAYERS_PER_POINT) + 1e-9) + 1;
+  const decades = Math.floor(Math.log10(players / FATE_PLAYERS_PER_POINT) + 1e-9) + 1;
+  // Os bônus multiplicam os pontos já calculados. Dentro do log, +25% de
+  // Amplificador quase nunca virava um ponto a mais e a bênção não pagava.
+  return Math.max(1, Math.floor((decades + getFateBuildingBonus(state)) * getFateGainMultiplier(state)));
 }
 
 /** Jogadores que a campanha atual precisa para o próximo ponto de Destino. */
 export function getNextFatePlayers(state: GameState): number {
-  const target = getFateGain(state) + 1;
-  return Math.ceil((FATE_PLAYERS_PER_POINT * 10 ** (target - 1)) / getFateGainMultiplier(state));
+  const multiplier = getFateGainMultiplier(state);
+  const targetDecades = Math.max(
+    1,
+    Math.ceil((getFateGain(state) + 1) / multiplier - getFateBuildingBonus(state)),
+  );
+  return Math.ceil(FATE_PLAYERS_PER_POINT * 10 ** (targetDecades - 1));
 }
 
-/** Teto de Destino passivo por segundo: no máximo uma campanha a cada 12h. */
+/** Destino passivo por segundo: uma campanha a cada 12h, antes dos bônus de produção. */
 export function getFateYieldCap(state: GameState): number {
   return getFateGain(state) / FATE_YIELD_CAP_SECONDS;
 }

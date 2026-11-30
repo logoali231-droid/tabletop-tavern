@@ -471,7 +471,7 @@ export const helpSections: HelpSection[] = [
       {
         label: 'Como funciona',
         text: 'Resetar a campanha troca jogadores, ouro, dados, inspiração e construções por pontos de Destino. Cada década de jogadores ganhos na campanha vale 1 ponto, então o ganho cresce devagar: a produção, as melhorias e as conquistas ficam; as construções e recursos voltam ao zero.',
-        example: 'Com 1 milhão de jogadores ganhos, um reset rende 2 Destino; com 10 milhões, 3. O Destino vindo de construções é limitado a uma campanha a cada 12 horas.'
+        example: 'Com 1 milhão de jogadores ganhos, um reset rende 2 Destino; com 10 milhões, 3. Cada tipo de construção de Destino (Portal Planar em diante) soma +1 ponto, uma vez por tipo, e o Destino passivo rende uma campanha a cada 12 horas no máximo.'
       },
       {
         label: 'O que o Destino compra',

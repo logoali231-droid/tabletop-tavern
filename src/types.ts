@@ -271,6 +271,8 @@ export interface BuildingData {
   flavor: string;
   icon: string;
   yield: Partial<Record<ResourceType, number>>;
+  /** +1 Destino por campanha enquanto o tipo estiver construído (conta uma vez por tipo). */
+  givesFatePoint?: boolean;
   req: (state: GameState) => boolean;
   reqHint: string;
 }

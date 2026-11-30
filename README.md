@@ -144,15 +144,18 @@ final — bom para comparar cenários em planilha. A tabela abaixo é uma foto d
 
 | Regra | 1ª campanha | 10ª campanha | Resets | Publicações | Tempo morto |
 | --- | --- | --- | --- | --- | --- |
-| Campanha livre | 58m | 3h33 | 20 | 2 | 34m |
-| Mãos Atadas | 1h10 | 2h58 | 23 | 2 | 60m |
-| Mesa Enxuta | 58m | 2h12 | 22 | 2 | 3h14 |
-| Fé Nua | 58m | 3h18 | 23 | 2 | 40m |
+| Campanha livre | 57m | 3h32 | 20 | 2 | 33m |
+| Mãos Atadas | 1h09 | 2h59 | 29 | 2 | 31m |
+| Mesa Enxuta | 57m | 2h11 | 22 | 2 | 3h23 |
+| Fé Nua | 57m | 3h03 | 31 | 3 | 41m |
 
 O Destino por campanha cresce **uma década por ponto**: 100 mil jogadores
 rendem 1, 1 milhão rende 2, 10 milhões rendem 3. A curva é logarítmica de
-propósito — uma campanha muito funda paga dezenas de Destino, nunca milhares —
-e o Destino passivo das construções é limitado a uma campanha a cada 12h. Por
+propósito — uma campanha muito funda paga dezenas de Destino, nunca milhares.
+Os bônus do Amplificador, das Lendas, da Editora e das regras multiplicam os
+pontos já calculados (antes entravam dentro do log e quase nunca viravam um
+ponto a mais), cada tipo de construção de Destino soma +1 ponto por campanha e o
+Destino passivo rende no máximo uma campanha a cada 12h. Por
 isso o tempo morto da Mesa Enxuta subiu: o simulador só reseta ao juntar 3
 Destino, e agora isso exige 10 milhões de jogadores na campanha. Na prática o
 painel libera o reset com 1 Destino, e a regra não muda. Use a tabela como
@@ -171,10 +174,12 @@ não joga — saem assim, com reset a cada 15 min e sem publicar:
 
 | Bênção | Antes (1–150, total 1258) | Agora (1–65, total 798) |
 | --- | --- | --- |
-| 30ª | 20h33 | 16h48 |
-| 37ª | 35h03 | 24h33 |
+| 30ª | 20h33 | 15h48 |
+| 37ª | 35h03 | 22h18 |
 
-Com a curva nova a 10ª bênção sai em 5h03 e a 20ª em 9h48. O começo não mudou:
+A coluna Antes é a medição da curva 1–150 na economia anterior; a coluna Agora
+foi remedida depois de os bônus de Destino passarem a multiplicar os pontos.
+Com a curva nova a 10ª bênção sai em 5h03 e a 20ª em 9h33. O começo não mudou:
 as bênçãos de 1 a 10 custam o mesmo, então a primeira campanha compra as mesmas
 coisas. O que encurtou foi o rabo da árvore — as três bênçãos de 80, 90 e 150
 sozinhas pediam um quarto de todo o Destino da árvore.

@@ -79,16 +79,29 @@ test('o próximo Destino pede a próxima década de jogadores', () => {
   assert.equal(getNextFatePlayers(deeper), 100_000_000);
 });
 
-test('o Destino passivo não passa de uma campanha a cada 12h', () => {
-  const state = {
-    ...createInitialState(),
-    playersEarned: 1e9,
-    buildings: { fateThrone: 100 },
-  };
+test('o Destino passivo nasce do teto de uma campanha a cada 12h', () => {
+  const state = { ...createInitialState(), playersEarned: 1e9 };
   const cap = getFateYieldCap(state);
   assert.ok(cap > 0);
-  assert.ok(getProduction(state).fate <= cap + 1e-9);
+  assert.ok(getProduction(state).fate >= cap - 1e-9);
   assert.ok(cap * 12 * 3600 <= getFateGain(state) + 1e-9);
+});
+
+test('construções de Destino somam pontos por campanha, não Destino/s', () => {
+  const bare = { ...createInitialState(), playersEarned: 1e9 };
+  const built = { ...bare, buildings: { fateThrone: 100, godsArena: 5 } };
+  // O passivo continua preso ao teto: nenhuma construção tem taxa própria.
+  assert.equal(getProduction(built).fate, getFateYieldCap(built));
+  assert.equal(getFateGain(built), getFateGain(bare) + 2, 'cada tipo conta uma vez');
+  assert.ok(getFateGain(built) > getFateGain(bare));
+});
+
+test('os bônus de Destino multiplicam os pontos já calculados', () => {
+  const state = { ...createInitialState(), playersEarned: 1e8 };
+  assert.equal(getFateGain(state), 4);
+  const amplified = { ...state, prestigeUpgradesBought: ['fateAmplifier'] };
+  assert.equal(getFateGain(amplified), 5, '+25% sobre 4 pontos vale um ponto inteiro');
+  assert.equal(getNextFatePlayers(amplified), 1e9);
 });
 
 test('prestígio zera a corrida e preserva o que é permanente', () => {
