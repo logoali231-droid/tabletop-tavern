@@ -1008,7 +1008,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'headstart3',
     name: 'Lenda Viva',
-    cost: 14,
+    cost: 12,
     group: 'Fundação',
     desc: 'Toda nova campanha começa com 50M jogadores e 1M de ouro.',
     icon: '/icons/trophy.svg',
@@ -1022,7 +1022,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'inkwell',
     name: 'Tinteiro Sem Fim',
-    cost: 18,
+    cost: 14,
     group: 'Fundação',
     desc: 'A campanha começa com 500 de inspiração.',
     icon: '/icons/inspiration.svg',
@@ -1079,7 +1079,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'flowDice',
     name: 'Veio de Dados',
-    cost: 12,
+    cost: 11,
     group: 'Produção',
     desc: 'Toda construção que gera dados produz o dobro.',
     icon: '/icons/dice.svg',
@@ -1090,7 +1090,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'flowInspiration',
     name: 'Fonte de Ideias',
-    cost: 14,
+    cost: 12,
     group: 'Produção',
     desc: 'Toda construção que gera inspiração produz o dobro.',
     icon: '/icons/inspiration.svg',
@@ -1101,7 +1101,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'flowFate',
     name: 'Corrente do Destino',
-    cost: 30,
+    cost: 19,
     group: 'Produção',
     desc: 'Toda construção que gera destino produz o dobro.',
     icon: '/icons/fate.svg',
@@ -1112,7 +1112,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'guildUnion',
     name: 'União das Guildas',
-    cost: 20,
+    cost: 15,
     group: 'Produção',
     desc: 'Toda construção paga em ouro produz 50% a mais.',
     icon: '/icons/guild.svg',
@@ -1123,7 +1123,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'worldBuilding',
     name: 'Construção de Mundo',
-    cost: 80,
+    cost: 42,
     group: 'Produção',
     desc: 'Toda a produção é multiplicada por 3.',
     icon: '/icons/portal.svg',
@@ -1134,7 +1134,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'eternalFate',
     name: 'Destino Eterno',
-    cost: 50,
+    cost: 28,
     group: 'Produção',
     desc: 'Multiplica todos os ganhos globais por 10x.',
     icon: '/icons/fate.svg',
@@ -1145,7 +1145,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'legendaryEnding',
     name: 'Final Lendário',
-    cost: 150,
+    cost: 65,
     group: 'Produção',
     desc: 'Multiplica todos os ganhos globais por 50x.',
     icon: '/icons/crown.svg',
@@ -1169,7 +1169,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'fingerGod',
     name: 'Dedos de Mestre',
-    cost: 18,
+    cost: 14,
     group: 'Cliques',
     desc: 'Cada clique também ganha 5% da produção de jogadores/s.',
     icon: '/icons/inspiration.svg',
@@ -1180,7 +1180,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'goldFingers',
     name: 'Dedos de Ouro',
-    cost: 24,
+    cost: 16,
     group: 'Cliques',
     desc: 'Cada clique também ganha 2% da produção de ouro/s.',
     icon: '/icons/gold.svg',
@@ -1191,7 +1191,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'doubleClick',
     name: 'Sessão Dupla',
-    cost: 40,
+    cost: 24,
     group: 'Cliques',
     desc: 'Ganho base de clique multiplicado por 25.',
     icon: '/icons/table.svg',
@@ -1215,7 +1215,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'luckOfTavern',
     name: 'Sorte da Taverna',
-    cost: 15,
+    cost: 12,
     group: 'Sorte',
     desc: 'Dados Dourados aparecem duas vezes mais rápido.',
     icon: '/icons/golden-d20.svg',
@@ -1226,7 +1226,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'goldenMagnet',
     name: 'Ímã Dourado',
-    cost: 20,
+    cost: 15,
     group: 'Sorte',
     desc: 'Dados Dourados ficam 50% mais tempo na tela.',
     icon: '/icons/golden-d20.svg',
@@ -1237,7 +1237,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'goldenWeight',
     name: 'Peso Dourado',
-    cost: 28,
+    cost: 18,
     group: 'Sorte',
     desc: 'Todo bônus temporário dura 50% mais.',
     icon: '/icons/fate.svg',
@@ -1248,7 +1248,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'stormLord',
     name: 'Senhor da Tempestade',
-    cost: 32,
+    cost: 20,
     group: 'Sorte',
     desc: 'A Chuva de Dados traz 4 dados extras.',
     icon: '/icons/golden-d20.svg',
@@ -1259,7 +1259,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'fateOfDice',
     name: 'Destino nos Dados',
-    cost: 45,
+    cost: 26,
     group: 'Sorte',
     desc: '10% de chance de +1 Destino ao coletar um Dado Dourado.',
     icon: '/icons/fate.svg',
@@ -1272,7 +1272,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'loadedDice',
     name: 'Dados Viciados',
-    cost: 12,
+    cost: 11,
     group: 'Dados',
     desc: 'Rolar o D20 custa 20% menos dados.',
     icon: '/icons/dice.svg',
@@ -1283,7 +1283,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'diceBounty',
     name: 'Recompensa do Mestre',
-    cost: 18,
+    cost: 14,
     group: 'Dados',
     desc: 'O ouro das rolagens do D20 é multiplicado por 3.',
     icon: '/icons/gold.svg',
@@ -1294,7 +1294,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'advantage',
     name: 'Vantagem Permanente',
-    cost: 22,
+    cost: 15,
     group: 'Dados',
     desc: 'Toda rolagem do D20 rola dois dados e usa o melhor, sem custo extra.',
     icon: '/icons/trophy.svg',
@@ -1305,7 +1305,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'critRange',
     name: 'Crítico Ampliado',
-    cost: 30,
+    cost: 19,
     group: 'Dados',
     desc: 'Um 19 também conta como acerto crítico.',
     icon: '/icons/golden-d20.svg',
@@ -1318,7 +1318,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'verdantMuse',
     name: 'Musa Verdejante',
-    cost: 14,
+    cost: 12,
     group: 'Grimório',
     desc: '+1 página no Grimório de Tramas.',
     icon: '/icons/inspiration.svg',
@@ -1329,7 +1329,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'fastInk',
     name: 'Tinta Rápida',
-    cost: 18,
+    cost: 14,
     group: 'Grimório',
     desc: 'Tramas crescem 50% mais rápido.',
     icon: '/icons/brush.svg',
@@ -1340,7 +1340,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'richHarvest',
     name: 'Colheita Farta',
-    cost: 26,
+    cost: 17,
     group: 'Grimório',
     desc: 'Toda colheita rende o dobro.',
     icon: '/icons/scroll.svg',
@@ -1351,7 +1351,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'librarian',
     name: 'Bibliotecário Eterno',
-    cost: 45,
+    cost: 26,
     group: 'Grimório',
     desc: 'Tramas maduras são colhidas automaticamente.',
     icon: '/icons/trophy.svg',
@@ -1362,7 +1362,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'freePages',
     name: 'Páginas em Branco',
-    cost: 60,
+    cost: 33,
     group: 'Grimório',
     desc: 'Plantar tramas custa metade da inspiração.',
     icon: '/icons/inspiration.svg',
@@ -1373,7 +1373,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'manyPages',
     name: 'Grimório Infinito',
-    cost: 90,
+    cost: 46,
     group: 'Grimório',
     desc: '+2 páginas no Grimório de Tramas.',
     icon: '/icons/portal.svg',
@@ -1397,7 +1397,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'deepDreams',
     name: 'Sonhos Longos',
-    cost: 24,
+    cost: 16,
     group: 'Tempo',
     desc: 'Produção offline acumula por até 72h.',
     icon: '/icons/tower.svg',
@@ -1408,7 +1408,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'dreamTavern',
     name: 'Taverna dos Sonhos',
-    cost: 36,
+    cost: 22,
     group: 'Tempo',
     desc: 'Produção offline rende 150%.',
     icon: '/icons/table.svg',
@@ -1421,7 +1421,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'fameBoost',
     name: 'Fama Dobrada',
-    cost: 12,
+    cost: 11,
     group: 'Legado',
     desc: 'Cada conquista dá +4% de produção (em vez de +2%).',
     icon: '/icons/trophy.svg',
@@ -1432,7 +1432,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'championOfFate',
     name: 'Campeão do Destino',
-    cost: 20,
+    cost: 15,
     group: 'Legado',
     desc: '+1% de produção por campanha concluída.',
     icon: '/icons/trophy.svg',
@@ -1443,7 +1443,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'fateAmplifier',
     name: 'Amplificador de Destino',
-    cost: 25,
+    cost: 17,
     group: 'Legado',
     desc: 'Cada reset rende 25% mais Destino.',
     icon: '/icons/fate.svg',
@@ -1454,7 +1454,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'eternalEcho',
     name: 'Eco Eterno',
-    cost: 40,
+    cost: 24,
     group: 'Legado',
     desc: 'Cada campanha dá +15% de multiplicador permanente (em vez de +10%).',
     icon: '/icons/crown.svg',
@@ -1465,7 +1465,7 @@ export const prestigeUpgradesData: PrestigeUpgradeData[] = [
   {
     id: 'keeperOfStories',
     name: 'Guardião das Histórias',
-    cost: 70,
+    cost: 37,
     group: 'Legado',
     desc: 'Você mantém 5% das construções ao iniciar uma nova campanha.',
     icon: '/icons/scroll.svg',

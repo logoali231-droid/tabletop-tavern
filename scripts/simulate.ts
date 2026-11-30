@@ -6,9 +6,18 @@
  * construções a política nunca comprou. Não entra no build do jogo.
  *
  * Uso: npm run sim -- <horas> [cliquesPorSegundo] [--rule=<id>] [--seed=<n>] [--json]
+ *      [--hold-publish] [--blessing-cost=<mult>]
  * Ex.: npm run sim -- 8 3
  *      npm run sim -- 8 3 --rule=noClicks
  *      npm run sim -- 8 3 --seed=42 --json
+ *      npm run sim -- 48 3 --hold-publish --blessing-cost=0.5
+ *
+ * `--hold-publish` segura a publicação da saga, que zera bênçãos e Destino, para
+ * medir quanto tempo a árvore de 47 bênçãos leva para ser comprada inteira.
+ * `--blessing-cost=<mult>` escala os custos só nesta simulação, para comparar
+ * curvas antes de mexer em data/gameData.ts.
+ * `--prestige-every=<min>` troca a política de reset por um ritmo fixo: reseta a
+ * cada N minutos com pelo menos 1 Destino, como um jogador que joga em blocos.
  */
 import {
   CAMPAIGN_RULES,
@@ -56,6 +65,22 @@ const RULE = RULE_ARG ? CAMPAIGN_RULES.find((entry) => entry.id === RULE_ARG) ??
 const SEED_ARG = process.argv.find((arg) => arg.startsWith('--seed='))?.slice('--seed='.length) ?? null;
 const SEED = SEED_ARG === null ? null : Number(SEED_ARG);
 const JSON_OUTPUT = process.argv.includes('--json');
+/** Mantém a saga viva para medir a árvore de bênçãos inteira. */
+const HOLD_PUBLISH = process.argv.includes('--hold-publish');
+/** Multiplicador de custo das bênçãos, só para comparar cenários. */
+const BLESSING_COST_ARG = process.argv.find((arg) => arg.startsWith('--blessing-cost='))?.split('=')[1];
+const BLESSING_COST_MULT = Math.max(0.05, Number(BLESSING_COST_ARG ?? 1) || 1);
+/** Ritmo fixo de reset em minutos; null mantém a política de 10% do Destino vitalício. */
+const PRESTIGE_EVERY_ARG = process.argv.find((arg) => arg.startsWith('--prestige-every='))?.split('=')[1];
+const PRESTIGE_EVERY = PRESTIGE_EVERY_ARG === undefined
+  ? null
+  : Math.max(1, Number(PRESTIGE_EVERY_ARG) || 20) * 60;
+let lastPrestigeAt = 0;
+
+/** Custo efetivo de uma bênção nesta simulação. */
+function blessingCost(cost: number): number {
+  return Math.max(1, Math.round(cost * BLESSING_COST_MULT));
+}
 
 /** PRNG determinístico: a mesma seed reproduz a mesma simulação. */
 function mulberry32(seed: number): () => number {
@@ -115,6 +140,9 @@ const firstBuy = new Map<string, number>();
 const lastBuy = new Map<string, number>();
 /** Cada campanha concluída, com o tempo e o Destino que pagou. */
 const campaignHistory: { at: number; gained: number; kind: 'campanha' | 'publicação' }[] = [];
+/** Cada bênção comprada, em ordem, para medir o ritmo da árvore. */
+const blessingLog: { at: number; id: string; name: string; cost: number }[] = [];
+let fateSpent = 0;
 
 function mark(id: string, label: string, condition: boolean): void {
   if (reached.has(id) || !condition) return;
@@ -181,13 +209,16 @@ function buyBlessings(): boolean {
     const option = prestigeUpgradesData
       .filter((blessing) => !state.prestigeUpgradesBought.includes(blessing.id)
         && blessing.req(state)
-        && state.fate >= blessing.cost)
-      .sort((a, b) => b.cost - a.cost)[0];
+        && state.fate >= blessingCost(blessing.cost))
+      .sort((a, b) => blessingCost(b.cost) - blessingCost(a.cost))[0];
     if (!option) break;
-    const next = tryBuyPrestige(state, option.id, option.cost);
+    const cost = blessingCost(option.cost);
+    const next = tryBuyPrestige(state, option.id, cost);
     if (!next) break;
     state = next;
     blessingsBought += 1;
+    fateSpent += cost;
+    blessingLog.push({ at: elapsed, id: option.id, name: option.name, cost });
     bought = true;
   }
   return bought;
@@ -234,7 +265,7 @@ function decide(): boolean {
   if (pumpResearch()) bought = true;
   if (buyBlessings()) bought = true;
 
-  if (getLegendGain(state) >= 1 && state.campaigns >= PUBLISH_MIN_CAMPAIGNS) {
+  if (!HOLD_PUBLISH && getLegendGain(state) >= 1 && state.campaigns >= PUBLISH_MIN_CAMPAIGNS) {
     campaignHistory.push({ at: elapsed, gained: getLegendGain(state), kind: 'publicação' });
     state = publishReset(state);
     publications += 1;
@@ -244,10 +275,14 @@ function decide(): boolean {
     // Destino acumulado: só vale resetar quando o ganho passa de ~10% de tudo
     // o que já se ganhou na vida.
     const target = Math.max(PRESTIGE_MIN_FATE, Math.floor(state.fateEarned * 0.1));
-    if (getFateGain(state) >= target) {
+    const ready = PRESTIGE_EVERY === null
+      ? getFateGain(state) >= target
+      : getFateGain(state) >= 1 && elapsed - lastPrestigeAt >= PRESTIGE_EVERY;
+    if (ready) {
       campaignHistory.push({ at: elapsed, gained: getFateGain(state), kind: 'campanha' });
       state = applyAchievements(grantArtificerDice(prestigeReset(state)));
       prestiges += 1;
+      lastPrestigeAt = elapsed;
       bought = true;
     }
   }
@@ -291,6 +326,7 @@ while (elapsed < totalSeconds) {
   mark('firstLegend', 'primeira Lenda', state.legends >= 1);
   mark('firstPublish', 'primeira saga publicada', state.publicationsEarned >= 1);
   mark('players1q', '1 quatrilhão de jogadores', state.playersEarned >= 1e15);
+  mark('allBlessings', 'árvore de bênçãos completa', state.prestigeUpgradesBought.length >= prestigeUpgradesData.length);
 
   if (elapsed >= nextDecision) {
     nextDecision = elapsed + DECISION_EVERY;
@@ -320,6 +356,9 @@ const summary = {
   clicksPerSecond: CLICKS_PER_SECOND,
   seed: SEED,
   rule: RULE?.id ?? null,
+  holdPublish: HOLD_PUBLISH,
+  blessingCostMult: BLESSING_COST_MULT,
+  prestigeEveryMinutes: PRESTIGE_EVERY === null ? null : Math.round(PRESTIGE_EVERY / 60),
   milestones: milestones.map((milestone) => ({ at: milestone.at, label: milestone.label })),
   campaigns: campaignHistory.map((entry) => ({ at: entry.at, gained: entry.gained, kind: entry.kind })),
   prestiges,
@@ -331,6 +370,16 @@ const summary = {
     campaigns: state.campaigns,
     legends: state.legends,
     blessings: state.prestigeUpgradesBought.length,
+    fateEarned: state.fateEarned,
+    fateSpent,
+    blessingTimes: blessingLog.map((entry) => Math.round(entry.at)),
+    missingBlessings: prestigeUpgradesData
+      .filter((blessing) => !state.prestigeUpgradesBought.includes(blessing.id))
+      .map((blessing) => ({
+        name: blessing.name,
+        cost: blessingCost(blessing.cost),
+        available: blessing.req(state),
+      })),
     achievements: state.achievements.length,
     shadowAchievements: state.shadowAchievements.length,
     playTime: state.playTime,
@@ -386,6 +435,19 @@ if (durations.length >= 4) {
   const last = durations.slice(-3).reduce((sum, value) => sum + value, 0) / 3;
   const faster = first > 0 ? Math.round((1 - last / first) * 100) : 0;
   console.log(`  Aceleração: 1ª campanha em ${formatTime(first)}, média das 3 últimas em ${formatTime(last)} (${faster}% mais rápida)`);
+}
+
+console.log('\nBênçãos');
+if (blessingLog.length === 0) {
+  console.log('  (nenhuma comprada)');
+}
+for (const count of [1, 5, 10, 20, 30, 40, prestigeUpgradesData.length]) {
+  const entry = blessingLog[count - 1];
+  if (entry) console.log(`  #${String(count).padStart(2)}  ${formatTime(entry.at).padStart(10)}  ${entry.name} (${entry.cost} Destino)`);
+}
+const missing = prestigeUpgradesData.filter((blessing) => !state.prestigeUpgradesBought.includes(blessing.id));
+if (missing.length > 0) {
+  console.log(`  Faltaram ${missing.length}: ${missing.map((blessing) => `${blessing.name} (${blessingCost(blessing.cost)}, ${blessing.req(state) ? 'disponível' : 'bloqueada'})`).join(', ')}`);
 }
 
 console.log('\nEstado final');

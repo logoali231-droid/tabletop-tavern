@@ -30,6 +30,7 @@ do Node 18). O projeto usa React 18 + TypeScript + Vite.
 | `npm run sim -- 8 3` | Simula 8 horas de jogo a 3 cliques/s e imprime a progressão. |
 | `npm run sim -- 8 3 --rule=noClicks` | A mesma simulação com uma regra de campanha ativa. |
 | `npm run sim -- 8 3 --seed=42 --json` | Saída JSON reproduzível: mesma seed, mesmo resultado. |
+| `npm run sim -- 48 3 --hold-publish --prestige-every=15` | Mede a árvore de 47 bênçãos: segura a publicação (que zera bênçãos) e reseta a cada 15 min. |
 | `npm run preview` | Serve o build de produção localmente. |
 
 `npm test` não adiciona dependências: os testes são TypeScript e o esbuild (já
@@ -156,6 +157,27 @@ isso o tempo morto da Mesa Enxuta subiu: o simulador só reseta ao juntar 3
 Destino, e agora isso exige 10 milhões de jogadores na campanha. Na prática o
 painel libera o reset com 1 Destino, e a regra não muda. Use a tabela como
 comparação entre cenários, não como nota de balanceamento absoluta.
+
+### A árvore de bênçãos
+
+Publicar a saga zera bênçãos e Destino, então a árvore é uma corrida dentro da
+saga. Para medir o ritmo dela, o simulador tem dois modos próprios:
+`--hold-publish` (não publica) e `--prestige-every=<min>` (reseta no relógio, como
+quem joga em blocos).
+
+A curva de custos vai de **1 a 65 Destino** (total 798). As 37 bênçãos que o
+simulador alcança — as outras 10 dependem de Dados, Grimório e pesquisa, que ele
+não joga — saem assim, com reset a cada 15 min e sem publicar:
+
+| Bênção | Antes (1–150, total 1258) | Agora (1–65, total 798) |
+| --- | --- | --- |
+| 30ª | 20h33 | 16h48 |
+| 37ª | 35h03 | 24h33 |
+
+Com a curva nova a 10ª bênção sai em 5h03 e a 20ª em 9h48. O começo não mudou:
+as bênçãos de 1 a 10 custam o mesmo, então a primeira campanha compra as mesmas
+coisas. O que encurtou foi o rabo da árvore — as três bênçãos de 80, 90 e 150
+sozinhas pediam um quarto de todo o Destino da árvore.
 
 ## Preferências e acessibilidade
 
