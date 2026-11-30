@@ -2572,4 +2572,66 @@ export const questsData: QuestData[] = [
     rewardDesc: '1 Destino',
     applyReward: (s) => { s.fate += 1; s.fateEarned += 1; },
   },
+  /* ------------------------------ Meio de jogo ------------------------------ */
+  /* Pagam na moeda que aperta naquele ponto: ouro e dados para reconstruir,
+     Destino para bênçãos e Dados de Artífice para maestria permanente. */
+  {
+    id: 'q_boss1',
+    name: 'Mesa ao Vivo',
+    desc: 'Vença sua primeira Mesa ao Vivo.',
+    req: (s) => s.bossesDefeated >= 1,
+    rewardDesc: '500 ouro',
+    applyReward: (s) => { s.gold += 500; s.goldEarned += 500; },
+  },
+  {
+    id: 'q_prestige1',
+    name: 'A Primeira Volta',
+    desc: 'Conclua sua primeira campanha (prestígio).',
+    req: (s) => s.campaigns >= 1,
+    rewardDesc: '50 dados e 5 inspiração',
+    applyReward: (s) => {
+      s.dice += 50; s.diceEarned += 50;
+      s.inspiration += 5; s.inspirationEarned += 5;
+    },
+  },
+  {
+    id: 'q_boss10',
+    name: 'Anfitrião de Ferro',
+    desc: 'Vença 10 Mesas ao Vivo.',
+    req: (s) => s.bossesDefeated >= 10,
+    rewardDesc: '1 Dado de Artífice e 50 dados',
+    applyReward: (s) => { s.artificerDice += 1; s.dice += 50; s.diceEarned += 50; },
+  },
+  {
+    id: 'q_prestige5',
+    name: 'Cinco Voltas na Mesa',
+    desc: 'Conclua 5 campanhas.',
+    req: (s) => s.campaigns >= 5,
+    rewardDesc: '2 Destino',
+    applyReward: (s) => { s.fate += 2; s.fateEarned += 2; },
+  },
+  {
+    id: 'q_publish1',
+    name: 'Primeira Lenda',
+    desc: 'Publique sua primeira saga na Editora.',
+    req: (s) => s.publicationsEarned >= 1,
+    rewardDesc: '2 Dados de Artífice',
+    applyReward: (s) => { s.artificerDice += 2; },
+  },
+  {
+    id: 'q_boss30',
+    name: 'Casa Cheia',
+    desc: 'Vença 30 Mesas ao Vivo.',
+    req: (s) => s.bossesDefeated >= 30,
+    rewardDesc: '3 Destino e 1 Dado de Artífice',
+    applyReward: (s) => { s.fate += 3; s.fateEarned += 3; s.artificerDice += 1; },
+  },
+  {
+    id: 'q_publish3',
+    name: 'Catálogo da Casa',
+    desc: 'Publique 3 sagas.',
+    req: (s) => s.publicationsEarned >= 3,
+    rewardDesc: '5 Destino e 2 Dados de Artífice',
+    applyReward: (s) => { s.fate += 5; s.fateEarned += 5; s.artificerDice += 2; },
+  },
 ];

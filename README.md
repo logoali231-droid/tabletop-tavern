@@ -72,8 +72,12 @@ melhorias → juntar ouro, dados e inspiração → cumprir Mesas ao Vivo (chefe
 (10 campanhas viram Lendas e pontos de Editora, a segunda camada de reset).
 
 Fora da corrida, a recompensa diária paga um recurso por dia num ciclo de sete
-(o sétimo dá 1 Destino) e a aba Missões da loja paga objetivos de entrada uma
-única vez. Os dois sobrevivem a resets e a saves antigos.
+(o sétimo dá 1 Destino e meia hora de produção) e a aba Missões da loja paga
+objetivos de entrada — e, mais adiante, metas de meio de jogo ligadas a prestígio,
+sagas publicadas e Mesas ao Vivo — uma única vez cada. Cada prêmio é um piso fixo mais alguns
+minutos da produção atual da taverna — 5 min nos dias 1–4, 15 min nos dias 5–6 —,
+então ele cresce junto com a campanha e não vira troco no meio ou no fim do jogo.
+Os dois sobrevivem a resets e a saves antigos.
 
 ## Estrutura
 

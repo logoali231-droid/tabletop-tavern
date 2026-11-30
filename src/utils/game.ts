@@ -60,16 +60,70 @@ export const DICE_ROLL_COST = 10;
 export const DAILY_REWARD_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const DAILY_REWARD_CYCLE = 7;
 
-/** Recompensas do ciclo diário; o dia 7 fecha o ciclo e volta ao 1. */
-export const DAILY_REWARDS: { day: number; label: string; resource: ResourceType; amount: number }[] = [
-  { day: 1, label: '500 jogadores', resource: 'players', amount: 500 },
-  { day: 2, label: '50 ouro', resource: 'gold', amount: 50 },
-  { day: 3, label: '10 dados', resource: 'dice', amount: 10 },
-  { day: 4, label: '2 inspiração', resource: 'inspiration', amount: 2 },
-  { day: 5, label: '5.000 jogadores', resource: 'players', amount: 5000 },
-  { day: 6, label: '500 ouro', resource: 'gold', amount: 500 },
-  { day: 7, label: '1 Destino', resource: 'fate', amount: 1 },
+/** Um pedaço do prêmio diário: um piso fixo mais alguns segundos de produção. */
+export interface DailyRewardPart {
+  resource: ResourceType;
+  /** Piso do prêmio, para a taverna vazia nunca pagar zero. */
+  min: number;
+  /** Segundos de produção atual somados ao piso (0 = prêmio fixo). */
+  seconds: number;
+}
+
+export interface DailyRewardData {
+  day: number;
+  parts: DailyRewardPart[];
+}
+
+/**
+ * Recompensas do ciclo diário; o dia 7 fecha o ciclo e volta ao 1. Cada dia vale
+ * alguns minutos do que a taverna produz agora, então o prêmio continua valendo
+ * no meio e no fim do jogo sem deixar de pagar um piso no começo.
+ */
+export const DAILY_REWARDS: DailyRewardData[] = [
+  { day: 1, parts: [{ resource: 'players', min: 500, seconds: 300 }] },
+  { day: 2, parts: [{ resource: 'gold', min: 50, seconds: 300 }] },
+  { day: 3, parts: [{ resource: 'dice', min: 10, seconds: 300 }] },
+  { day: 4, parts: [{ resource: 'inspiration', min: 2, seconds: 300 }] },
+  { day: 5, parts: [{ resource: 'players', min: 5000, seconds: 900 }] },
+  { day: 6, parts: [{ resource: 'gold', min: 500, seconds: 900 }] },
+  {
+    day: 7,
+    parts: [
+      { resource: 'fate', min: 1, seconds: 0 },
+      { resource: 'players', min: 0, seconds: 1800 },
+      { resource: 'gold', min: 0, seconds: 1800 },
+    ],
+  },
 ];
+
+function resourceLabel(resource: ResourceType): string {
+  return RESOURCES.find((entry) => entry.id === resource)?.label ?? resource;
+}
+
+/** Prêmio do dia com a produção atual; pedaços que arredondam para zero saem. */
+export function getDailyRewardParts(
+  state: GameState,
+  day: number,
+): { resource: ResourceType; amount: number }[] {
+  const reward = DAILY_REWARDS[day - 1];
+  if (!reward) return [];
+  const production = getProduction(state);
+  return reward.parts
+    .map((part) => ({
+      resource: part.resource,
+      amount: Math.floor(Math.max(part.min, production[part.resource] * part.seconds)),
+    }))
+    .filter((part) => part.amount > 0);
+}
+
+/** Texto do prêmio para a interface, já calculado com a produção atual. */
+export function getDailyRewardLabel(state: GameState, day: number): string {
+  const parts = getDailyRewardParts(state, day);
+  if (parts.length === 0) return 'recompensa';
+  return parts
+    .map((part) => `${formatNumber(part.amount)} ${resourceLabel(part.resource).toLowerCase()}`)
+    .join(' + ');
+}
 /** Rolling with advantage costs this much more, unless the blessing makes it free. */
 export const ADVANTAGE_COST_MULT = 2.5;
 export const GARDEN_MAX_SLOTS = 9;
@@ -361,7 +415,10 @@ export function claimDailyReward(state: GameState, now = Date.now()): GameState 
     lastDailyReward: now,
     dailyStreak: status.cycleDay,
   };
-  addResource(next, reward.resource, reward.amount);
+  // O prêmio é calculado na hora do resgate: a taverna mais rica recebe mais.
+  for (const part of getDailyRewardParts(state, status.cycleDay)) {
+    addResource(next, part.resource, part.amount);
+  }
   return applyAchievements(next);
 }
 

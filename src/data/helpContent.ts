@@ -174,12 +174,12 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Recompensa diária',
-        text: 'O ícone da moeda no topo abre o ciclo de sete dias. Cada dia paga um recurso diferente; o sétimo paga 1 Destino. O resgate fica disponível a cada 24h.',
+        text: 'O ícone da moeda no topo abre o ciclo de sete dias. Cada dia paga um recurso diferente, igual a alguns minutos da produção atual da taverna; o sétimo paga 1 Destino e meia hora de produção. O resgate fica disponível a cada 24h.',
         example: 'Voltar em dois dias seguidos não perde a sequência; ficar mais de 48h fora recomeça no dia 1.',
       },
       {
         label: 'Missões de entrada',
-        text: 'A aba Missões da loja mostra objetivos simples, como hospedar 50 sessões ou comprar 10 Mesas. Quando o objetivo fica pronto, o botão Coletar paga a recompensa uma única vez.',
+        text: 'A aba Missões da loja mostra objetivos simples, como hospedar 50 sessões ou comprar 10 Mesas, e depois metas de meio de jogo: prestígio, sagas publicadas e Mesas ao Vivo vencidas. Quando o objetivo fica pronto, o botão Coletar paga a recompensa uma única vez.',
         example: 'Sorte de Iniciante pede 3 rolagens no D20 e paga 2 inspiração.',
       },
       {

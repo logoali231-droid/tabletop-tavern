@@ -32,7 +32,7 @@ import {
   claimDailyReward,
   claimQuest,
   getDailyRewardStatus,
-  DAILY_REWARDS,
+  getDailyRewardLabel,
   claimFestivalTier,
   clearPantheonSlot,
   foremanTick,
@@ -1483,14 +1483,14 @@ export default function App() {
     const status = getDailyRewardStatus(current);
     const next = claimDailyReward(current);
     if (!next) return;
-    const reward = DAILY_REWARDS[status.cycleDay - 1];
+    const label = getDailyRewardLabel(current, status.cycleDay);
     stateRef.current = next;
     playSound('golden', current.soundOn);
     setState(next);
     setModal(null);
     pushToast({
       title: `Recompensa diária · dia ${status.cycleDay}`,
-      desc: `+${reward?.label ?? 'recompensa'} na taverna.`,
+      desc: `+${label} na taverna.`,
       icon: '/icons/gold.svg',
     });
   };
