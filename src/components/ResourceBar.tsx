@@ -66,7 +66,13 @@ export default function ResourceBar({ state, onOpen, savedAt, multiTab }: Props)
           const visible = ALWAYS_VISIBLE.includes(resource.id) || earned > 0 || value > 0;
           if (!visible) return null;
           return (
-            <div className="resource" key={resource.id} title={`${resource.label}: ${formatNumber(value)}`}>
+            <div
+              className="resource"
+              key={resource.id}
+              role="group"
+              aria-label={`${resource.label}: ${formatNumber(value)}, mais ${formatRate(production[resource.id])} por segundo`}
+              title={`${resource.label}: ${formatNumber(value)} (+${formatRate(production[resource.id])}/s)`}
+            >
               <img src={resource.icon} alt="" className="game-icon" />
               <div className="resource-text">
                 <span className={`resource-value resource-${resource.id} res-${resource.id}`}>{formatNumber(value)}</span>

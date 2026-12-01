@@ -160,4 +160,68 @@ export const shadowAchievementsData: ShadowAchievementData[] = [
     icon: '/icons/forge.svg',
     req: (state) => buildingsData.every((building) => (state.masteryLevels[building.id] ?? 0) >= 5),
   },
+
+  /*
+   * Cauda longa, no espírito das shadow achievements do Cookie Clicker
+   * (1.000 ascensões, 27.777 golden cookies, um save de um ano): contadores
+   * vitalícios que só fecham depois de meses ou anos de taverna. Todos
+   * sobrevivem a campanhas e publicações, então o relógio nunca zera — e,
+   * como as demais sombras, não dão fama. A última pede três anos de jogo.
+   */
+  {
+    id: 'shadowCicloSemFim',
+    name: 'Ciclo Sem Fim',
+    desc: 'Conclua 1.000 campanhas. A taverna já sabe seu nome de cor.',
+    icon: '/icons/fate.svg',
+    req: (state) => state.campaigns >= 1000,
+  },
+  {
+    id: 'shadowSeteFerraduras',
+    name: 'Sete Ferraduras',
+    desc: 'Colete 27.777 Dados Dourados na vida.',
+    icon: '/icons/golden-d20.svg',
+    req: (state) => state.goldenDiceCollected >= 27777,
+  },
+  {
+    id: 'shadowEditoraMilenar',
+    name: 'Editora Milenar',
+    desc: 'Publique 1.000 sagas.',
+    icon: '/icons/crown.svg',
+    req: (state) => state.publicationsEarned >= 1000,
+  },
+  {
+    id: 'shadowMaoCalejada',
+    name: 'Mão Calejada',
+    desc: 'Role o D20 100.000 vezes.',
+    icon: '/icons/dice.svg',
+    req: (state) => state.diceRolls >= 100000,
+  },
+  {
+    id: 'shadowColheitaEterna',
+    name: 'Colheita Eterna',
+    desc: 'Colha 100.000 tramas do Grimório.',
+    icon: '/icons/scroll.svg',
+    req: (state) => state.plotsHarvested >= 100000,
+  },
+  {
+    id: 'shadowPragaDeGoblins',
+    name: 'Praga de Goblins',
+    desc: 'Expulse 10.000 goblins da taverna.',
+    icon: '/icons/goblin.svg',
+    req: (state) => state.pestsExpelled >= 10000,
+  },
+  {
+    id: 'shadowUmAnoDeTaverna',
+    name: 'Um Ano de Taverna',
+    desc: 'Some 365 dias de tempo de jogo.',
+    icon: '/icons/tavern.svg',
+    req: (state) => state.playTime >= 365 * 86400,
+  },
+  {
+    id: 'shadowTresAnosDeTaverna',
+    name: 'Três Anos de Taverna',
+    desc: 'Some 1.095 dias de tempo de jogo. A última conquista da casa.',
+    icon: '/icons/hall.svg',
+    req: (state) => state.playTime >= 1095 * 86400,
+  },
 ];

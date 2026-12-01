@@ -188,6 +188,26 @@ antiga, as bênçãos de 80, 90 e 150 sozinhas pediam um quarto de todo o Destin
 árvore. O simulador parte do relógio real (recompensas e festival dependem da
 hora), então os tempos variam cerca de meia hora entre execuções.
 
+## Economia de dados
+
+Dados são a moeda miúda do jogo: pagam a rolagem do D20, o adianto de uma trama
+e as ações contra chefes. Como esses gastos ficam entre 10 e algumas centenas,
+a produção foi trazida para a mesma ordem de grandeza:
+
+- as construções que rendem dados foram comprimidas para no máximo 1.000/s;
+- a produção de dados **não recebe** os multiplicadores globais (panteão,
+  festival, familiar e regra da campanha) e, acima de `DICE_INCOME_CAP`
+  (1.000/s), cresce em logaritmo, não em escala;
+- a rolagem custa ~15 segundos da produção de dados, com piso de 10, em vez de
+  acompanhar o log dos dados ganhos na vida — era isso que deixava o D20 de
+  graça quando a renda chegava aos bilhões;
+- Santuário dos Dados e Lua de Dados passaram a custar ouro: como prédios pagos
+  em dados, eles geravam melhorias de até 400M de dados, impossíveis de pagar.
+
+Medição no simulador (12h, seed 42, prestígio a cada 15 min): antes a taverna
+produzia **1,13B dados/s** e acumulava **258,3B** sem ter onde gastar; agora
+produz **10,1K/s** e acumula **1,79M** sem nunca rolar o D20.
+
 ## Preferências e acessibilidade
 
 - **Formato dos números**: abreviado (1,2M), científico (1.2e6) ou completo
@@ -208,10 +228,18 @@ hora), então os tempos variam cerca de meia hora entre execuções.
 
 ## Conquistas-sombra
 
-São 20 conquistas escondidas que não dão fama: recompensam hábitos estranhos
+São 28 conquistas escondidas que não dão fama: recompensam hábitos estranhos
 (jogar de madrugada, nunca rolar o D20, encher o Grimório, publicar 100 sagas).
 Elas só aparecem na aba **Sombra** depois da primeira descoberta, e o save as
 preserva em campanhas e publicações.
+
+Oito delas são a **cauda longa**, no modelo das shadow achievements do Cookie
+Clicker (1.000 ascensões, 27.777 golden cookies, um save de um ano): 1.000
+campanhas, 27.777 Dados Dourados, 1.000 sagas publicadas, 100.000 rolagens de
+D20, 100.000 tramas colhidas, 10.000 goblins expulsos, um ano e três anos de
+tempo de jogo. Os contadores são vitalícios, então nenhum reset ou publicação
+zera o progresso — e a última conquista da casa só fecha com três anos de
+taverna, que é o que dá ao conjunto o teto de conclusão do Cookie Clicker.
 
 ## Testes
 

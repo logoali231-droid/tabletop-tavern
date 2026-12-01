@@ -754,6 +754,20 @@ export function getBuildingOutput(state: GameState, building: BuildingData): Par
   return output;
 }
 
+/**
+ * Teto de dados por segundo. O dado é a moeda miúda das rolagens (10 a
+ * algumas centenas por ação), então a produção acima de DICE_INCOME_CAP cresce
+ * em logaritmo em vez de acompanhar os multiplicadores de produção. Sem isso,
+ * uma campanha avançada gerava bilhões de dados por segundo e o D20 ficava de
+ * graça.
+ */
+export const DICE_INCOME_CAP = 1000;
+
+export function softCapDiceIncome(income: number): number {
+  if (!Number.isFinite(income) || income <= DICE_INCOME_CAP) return income;
+  return DICE_INCOME_CAP * (1 + Math.log(income / DICE_INCOME_CAP));
+}
+
 export function getProduction(state: GameState): Production {
   const total = createEmptyProduction();
   for (const building of buildingsData) {
@@ -770,6 +784,11 @@ export function getProduction(state: GameState): Production {
   total.players *= 1 - getLarvaDrain(state);
   total.gold *= getEditoraGoldBonus(state);
   total.dice *= getEditoraDiceBonus(state);
+  // Dados ficam fora dos multiplicadores globais (panteão, festival, familiar e
+  // regra da campanha): o dado é a moeda miúda das rolagens, não uma segunda
+  // fonte de renda. Antes, no fim de jogo, ele passava de um bilhão por segundo
+  // enquanto a rolagem custava dezenas.
+  const diceByBuildings = total.dice;
   total.inspiration *= getStudioInspiration(state) * getGardenIdeasPenalty(state);
   const pantheon = getPantheonBonus(state).production;
   for (const resource of RESOURCE_IDS) total[resource] *= pantheon[resource] ?? 1;
@@ -781,6 +800,7 @@ export function getProduction(state: GameState): Production {
   if (ruleProd !== 1) {
     for (const resource of RESOURCE_IDS) total[resource] *= ruleProd;
   }
+  total.dice = softCapDiceIncome(diceByBuildings);
   return total;
 }
 
@@ -1332,10 +1352,15 @@ export function affordableUpgrades(state: GameState): string[] {
 /* dice minigame                                                       */
 /* ------------------------------------------------------------------ */
 
-/** The stake grows with lifetime dice, so rolling never becomes free money. */
+/**
+ * The stake follows dice income: a roll costs about 15 seconds of dados, with
+ * a floor of DICE_ROLL_COST. Tying it to the log of lifetime dice made the
+ * stake lag orders of magnitude behind production, so the dice pile grew into
+ * the millions with nothing to spend it on.
+ */
 export function getRollCost(state: GameState): number {
-  const tier = Math.max(1, Math.floor(Math.log10(Math.max(1, state.diceEarned)) / 2));
-  const base = DICE_ROLL_COST * tier;
+  const income = getProduction(state).dice;
+  const base = Math.max(DICE_ROLL_COST, Math.round((income * 15) / 10) * 10);
   return hasBlessing(state, 'loadedDice') ? Math.round(base * 0.8) : base;
 }
 

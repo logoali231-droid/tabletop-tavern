@@ -367,6 +367,8 @@ const summary = {
     playersEarned: state.playersEarned,
     productionPlayers: production.players,
     productionGold: production.gold,
+    diceEarned: state.diceEarned,
+    productionDice: production.dice,
     campaigns: state.campaigns,
     legends: state.legends,
     blessings: state.prestigeUpgradesBought.length,
@@ -452,7 +454,8 @@ if (missing.length > 0) {
 
 console.log('\nEstado final');
 console.log(`  Jogadores ganhos: ${formatNumber(state.playersEarned)}`);
-console.log(`  Produção: ${formatNumber(production.players)} jogadores/s · ${formatNumber(production.gold)} ouro/s`);
+console.log(`  Produção: ${formatNumber(production.players)} jogadores/s · ${formatNumber(production.gold)} ouro/s · ${formatNumber(production.dice)} dados/s`);
+console.log(`  Dados ganhos: ${formatNumber(state.diceEarned)} · no caixa: ${formatNumber(state.dice)}`);
 console.log(`  Campanhas: ${state.campaigns} (${prestiges} resets) · Lendas: ${state.legends} · Publicações: ${publications}`);
 console.log(`  Bênçãos: ${state.prestigeUpgradesBought.length}/${prestigeUpgradesData.length} · Pesquisas: ${state.research.done.length}/${researchData.length}`);
 console.log(`  Conquistas: ${state.achievements.length} · Tempo de jogo: ${formatTime(state.playTime)}`);

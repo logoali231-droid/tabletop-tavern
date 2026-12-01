@@ -73,10 +73,10 @@ export default function DiceMiniGame({ state, onSpin, onEquip, onTutorial, onClo
     <Modal title="Mesa de Dados" icon="/icons/dice.svg" size="wide" onClose={onClose}>
       <div className="modal-lead-row">
         <p className="modal-lead">
-          Teste sua sorte com o Destino. Uma rolagem custa <strong>{rollCost} dados</strong> (o valor
-          cresce com os dados que você já ganhou); com vantagem você rola dois d20 e usa o melhor por{' '}
-          <strong>{advantageCost} dados</strong>. O dado equipado muda o poder de clique, a faixa de
-          crítico e a frequência dos Dados Dourados.
+          Teste sua sorte com o Destino. Uma rolagem custa <strong>{formatNumber(rollCost)} dados</strong>{' '}
+          (cerca de 15 segundos da sua produção de dados); com vantagem você rola dois d20 e usa o melhor
+          por <strong>{formatNumber(advantageCost)} dados</strong>. O dado equipado muda o poder de
+          clique, a faixa de crítico e a frequência dos Dados Dourados.
         </p>
         <button type="button" className="btn btn-ghost garden-tutorial" onClick={onTutorial}>
           Tutorial
@@ -103,7 +103,7 @@ export default function DiceMiniGame({ state, onSpin, onEquip, onTutorial, onClo
             onClick={() => spin(false)}
             disabled={state.dice < rollCost || rolling}
           >
-            {rolling ? 'Rolando...' : `Rolar D20 (${rollCost})`}
+            {rolling ? 'Rolando...' : `Rolar D20 (${formatNumber(rollCost)})`}
           </button>
           <button
             type="button"
@@ -111,7 +111,7 @@ export default function DiceMiniGame({ state, onSpin, onEquip, onTutorial, onClo
             onClick={() => spin(true)}
             disabled={state.dice < advantageCost || rolling}
           >
-            Vantagem ({freeAdvantage ? rollCost : advantageCost})
+            Vantagem ({formatNumber(freeAdvantage ? rollCost : advantageCost)})
           </button>
         </div>
         {freeAdvantage ? (

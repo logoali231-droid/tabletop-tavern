@@ -326,8 +326,8 @@ export const helpSections: HelpSection[] = [
         text: 'Conjuntos temáticos de construções dão bônus global enquanto você tiver uma de cada — e as conquistas de sinergia entram na fama como qualquer outra.',
       },
       {
-        label: '20 conquistas-sombra',
-        text: 'São segredos que não dão fama: jogar de madrugada, nunca rolar o D20, encher o Grimório, publicar 100 sagas. Elas só aparecem na aba Sombra depois da primeira descoberta.',
+        label: '28 conquistas-sombra',
+        text: 'São segredos que não dão fama: jogar de madrugada, nunca rolar o D20, encher o Grimório, publicar 100 sagas. Oito delas são de cauda longa (1.000 campanhas, 27.777 Dados Dourados, três anos de taverna). Elas só aparecem na aba Sombra depois da primeira descoberta.',
         example: 'A primeira conquista-sombra pode ser a de manter as nove páginas do Grimório ocupadas ao mesmo tempo.',
       },
     ],
@@ -363,7 +363,7 @@ export const helpSections: HelpSection[] = [
     items: [
       {
         label: 'Custo',
-        text: 'A rolagem custa dados (10 no início, subindo com o total de dados ganhos na vida). Vantagem rola dois d20 e usa o melhor, custando 2,5x.',
+        text: 'A rolagem custa dados: cerca de 15 segundos da sua produção de dados, com piso de 10 no início. Vantagem rola dois d20 e usa o melhor, custando 2,5x. A produção de dados fica fora dos multiplicadores globais e cresce em log acima de 1.000/s, então o caixa nunca vira bilhão.',
       },
       {
         label: 'O que cada resultado dá',
