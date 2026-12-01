@@ -350,7 +350,8 @@ export default function Shop({
                   role="button"
                   tabIndex={locked || (selling && !sellable) ? -1 : 0}
                   onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || !canAct) return;
+                    if ((event.key !== 'Enter' && event.key !== ' ') || !canAct) return;
+                    event.preventDefault();
                     if (selling) onSellBuilding(building.id, buyAmount);
                     else onBuyBuilding(building.id, buyAmount);
                   }}

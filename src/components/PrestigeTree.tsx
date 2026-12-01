@@ -5,6 +5,7 @@ import {
   RULE_BONUS_CAP,
   getCampaignRule,
   getFateGain,
+  getLegendFateBonus,
   getLegendProdBonus,
   getNextFatePlayers,
   getRuleFateBonus,
@@ -95,8 +96,8 @@ export default function PrestigeTree({
           <span className="prestige-label">Editora · Publicar</span>
           <strong className="prestige-big">{formatNumber(state.legends)}</strong>
           <span className="prestige-note">
-            Lendas (+{legendBonus}% produção). A segunda camada de prestígio transforma a saga inteira
-            em uma Lenda permanente.
+            Lendas (+{legendBonus}% produção e +{Math.round((getLegendFateBonus(state) - 1) * 100)}%
+            Destino). A segunda camada de prestígio transforma a saga inteira em uma Lenda permanente.
           </span>
           <button type="button" className="btn btn-ghost" onClick={onOpenPublish}>
             Publicar a Campanha

@@ -144,22 +144,24 @@ final — bom para comparar cenários em planilha. A tabela abaixo é uma foto d
 
 | Regra | 1ª campanha | 10ª campanha | Resets | Publicações | Tempo morto |
 | --- | --- | --- | --- | --- | --- |
-| Campanha livre | 57m | 3h32 | 20 | 2 | 33m |
-| Mãos Atadas | 1h09 | 2h59 | 29 | 2 | 31m |
-| Mesa Enxuta | 57m | 2h11 | 22 | 2 | 3h23 |
-| Fé Nua | 57m | 3h03 | 31 | 3 | 41m |
+| Campanha livre | 39m | 2h28 | 26 | 2 | 50m |
+| Mãos Atadas | 49m | 2h19 | 30 | 3 | 1h33 |
+| Mesa Enxuta | 39m | 1h27 | 29 | 2 | 3h59 |
+| Fé Nua | 39m | 1h58 | 36 | 3 | 36m |
 
-O Destino por campanha cresce **uma década por ponto**: 100 mil jogadores
-rendem 1, 1 milhão rende 2, 10 milhões rendem 3. A curva é logarítmica de
+O Destino por campanha cresce **duas unidades por década**: 100 mil jogadores
+rendem 2, 1 milhão rendem 4, 10 milhões rendem 6. A curva é logarítmica de
 propósito — uma campanha muito funda paga dezenas de Destino, nunca milhares.
 Os bônus do Amplificador, das Lendas, da Editora e das regras multiplicam os
 pontos já calculados (antes entravam dentro do log e quase nunca viravam um
-ponto a mais), cada tipo de construção de Destino soma +1 ponto por campanha e o
-Destino passivo rende no máximo uma campanha a cada 12h. Por
-isso o tempo morto da Mesa Enxuta subiu: o simulador só reseta ao juntar 3
-Destino, e agora isso exige 10 milhões de jogadores na campanha. Na prática o
-painel libera o reset com 1 Destino, e a regra não muda. Use a tabela como
-comparação entre cenários, não como nota de balanceamento absoluta.
+ponto a mais), **cada 3 tipos** de construção de Destino somam +1 ponto por
+campanha (até +4) e o Destino passivo rende no máximo uma campanha a cada 12h.
+O bônus por tipo tem teto justamente para a profundidade da campanha valer mais
+que uma taverna completa e rasa. Por isso o tempo morto da Mesa Enxuta subiu: o
+simulador só reseta ao juntar 3 Destino, e agora isso exige 1 milhão de
+jogadores na campanha. Na prática o painel libera o reset com 2 Destino, e a
+regra não muda. Use a tabela como comparação entre cenários, não como nota de
+balanceamento absoluta.
 
 ### A árvore de bênçãos
 
@@ -168,21 +170,23 @@ saga. Para medir o ritmo dela, o simulador tem dois modos próprios:
 `--hold-publish` (não publica) e `--prestige-every=<min>` (reseta no relógio, como
 quem joga em blocos).
 
-A curva de custos vai de **1 a 65 Destino** (total 798). As 37 bênçãos que o
+A curva de custos vai de **1 a 55 Destino** (total 788). As 37 bênçãos que o
 simulador alcança — as outras 10 dependem de Dados, Grimório e pesquisa, que ele
 não joga — saem assim, com reset a cada 15 min e sem publicar:
 
-| Bênção | Antes (1–150, total 1258) | Agora (1–65, total 798) |
+| Bênção | Antes (1–150, total 1258) | Agora (1–55, total 788) |
 | --- | --- | --- |
-| 30ª | 20h33 | 15h48 |
-| 37ª | 35h03 | 22h18 |
+| 30ª | 20h33 | ~8h30 |
+| 37ª | 35h03 | ~11h30 |
 
 A coluna Antes é a medição da curva 1–150 na economia anterior; a coluna Agora
-foi remedida depois de os bônus de Destino passarem a multiplicar os pontos.
-Com a curva nova a 10ª bênção sai em 5h03 e a 20ª em 9h33. O começo não mudou:
-as bênçãos de 1 a 10 custam o mesmo, então a primeira campanha compra as mesmas
-coisas. O que encurtou foi o rabo da árvore — as três bênçãos de 80, 90 e 150
-sozinhas pediam um quarto de todo o Destino da árvore.
+foi remedida depois de o Destino passar a pagar duas unidades por década e de o
+Final Lendário cair de 65 para 55. Com a curva nova a 10ª bênção sai por volta de
+3h e a 20ª de 5h30. As bênçãos de 1 a 10 custam o mesmo que antes; o que encurtou a
+árvore foi o Destino por campanha, que agora paga o dobro no começo. Na curva
+antiga, as bênçãos de 80, 90 e 150 sozinhas pediam um quarto de todo o Destino da
+árvore. O simulador parte do relógio real (recompensas e festival dependem da
+hora), então os tempos variam cerca de meia hora entre execuções.
 
 ## Preferências e acessibilidade
 
@@ -190,6 +194,13 @@ sozinhas pediam um quarto de todo o Destino da árvore.
   (1.200.000), em Opções.
 - **Alto contraste** e **reduzir movimento**, também em Opções; o segundo
   respeita `prefers-reduced-motion` do sistema.
+- **Navegação por teclado**: anel de foco visível em todo o jogo, `Esc` fecha
+  modais e o foco fica preso dentro do diálogo, voltando ao botão que o abriu
+  quando ele ainda existe na tela. As linhas da loja respondem a `Enter` e
+  `Espaço`.
+- **Leitor de tela**: compras, vendas, bênçãos, campanhas e recompensas são
+  anunciadas por regiões `aria-live`; os números que sobem no clique são
+  decorativos e ficam fora da leitura.
 - Alvos de toque de 44px na loja no celular, swipe entre Construções e
   Melhorias, e o Conselheiro vira um painel lateral recolhível no desktop.
 - Salvar agora, exportar/importar arquivo `.json` e desfazer compras ou vendas

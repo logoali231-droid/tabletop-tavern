@@ -56,26 +56,26 @@ test('prestígio conta a campanha e paga o Destino da saga', () => {
   assert.equal(next.fateEarned, state.fateEarned + gained);
 });
 
-test('o Destino por campanha cresce uma década por ponto', () => {
+test('o Destino por campanha cresce duas unidades por década', () => {
   const state = createInitialState();
   const at = (playersEarned: number) => getFateGain({ ...state, playersEarned });
 
   assert.equal(at(0), 0);
   assert.equal(at(99_999), 0);
-  assert.equal(at(100_000), 1);
-  assert.equal(at(999_999), 1);
-  assert.equal(at(1_000_000), 2);
-  assert.equal(at(10_000_000), 3);
-  assert.equal(at(1e18), 14);
+  assert.equal(at(100_000), 2);
+  assert.equal(at(999_999), 2);
+  assert.equal(at(1_000_000), 4);
+  assert.equal(at(10_000_000), 6);
+  assert.equal(at(1e18), 28);
 });
 
 test('o próximo Destino pede a próxima década de jogadores', () => {
   const state = { ...createInitialState(), playersEarned: 100_000 };
-  assert.equal(getFateGain(state), 1);
+  assert.equal(getFateGain(state), 2);
   assert.equal(getNextFatePlayers(state), 1_000_000);
 
   const deeper = { ...createInitialState(), playersEarned: 10_000_000 };
-  assert.equal(getFateGain(deeper), 3);
+  assert.equal(getFateGain(deeper), 6);
   assert.equal(getNextFatePlayers(deeper), 100_000_000);
 });
 
@@ -89,18 +89,28 @@ test('o Destino passivo nasce do teto de uma campanha a cada 12h', () => {
 
 test('construções de Destino somam pontos por campanha, não Destino/s', () => {
   const bare = { ...createInitialState(), playersEarned: 1e9 };
-  const built = { ...bare, buildings: { fateThrone: 100, godsArena: 5 } };
+  const fateTypes = buildingsData.filter((entry) => entry.givesFatePoint);
+  assert.equal(fateTypes.length, 12);
+  const ofTypes = (count: number) => ({
+    ...bare,
+    buildings: Object.fromEntries(fateTypes.slice(0, count).map((entry) => [entry.id, 1])),
+  });
+
+  const two = ofTypes(2);
+  const three = ofTypes(3);
+  const all = ofTypes(12);
   // O passivo continua preso ao teto: nenhuma construção tem taxa própria.
-  assert.equal(getProduction(built).fate, getFateYieldCap(built));
-  assert.equal(getFateGain(built), getFateGain(bare) + 2, 'cada tipo conta uma vez');
-  assert.ok(getFateGain(built) > getFateGain(bare));
+  assert.equal(getProduction(three).fate, getFateYieldCap(three));
+  assert.equal(getFateGain(two), getFateGain(bare), 'dois tipos ainda não somam um ponto');
+  assert.equal(getFateGain(three), getFateGain(bare) + 1, 'cada 3 tipos somam +1');
+  assert.equal(getFateGain(all), getFateGain(bare) + 4, 'o bônus para em +4');
 });
 
 test('os bônus de Destino multiplicam os pontos já calculados', () => {
   const state = { ...createInitialState(), playersEarned: 1e8 };
-  assert.equal(getFateGain(state), 4);
+  assert.equal(getFateGain(state), 8);
   const amplified = { ...state, prestigeUpgradesBought: ['fateAmplifier'] };
-  assert.equal(getFateGain(amplified), 5, '+25% sobre 4 pontos vale um ponto inteiro');
+  assert.equal(getFateGain(amplified), 10, '+25% sobre 8 pontos vale dois pontos inteiros');
   assert.equal(getNextFatePlayers(amplified), 1e9);
 });
 

@@ -133,9 +133,9 @@ export const GARDEN_SPEEDUP_SECONDS = 30;
 export const PUBLISH_MIN_CAMPAIGNS = 10;
 /** Campanhas concluídas por Lenda ao publicar. */
 export const CAMPAIGNS_PER_LEGEND = 5;
-/** Cada Lenda vale +5% de produção e +5% de Destino, para sempre. */
+/** Cada Lenda vale +5% de produção e +10% de Destino, para sempre. */
 export const LEGEND_PROD_BONUS = 0.05;
-export const LEGEND_FATE_BONUS = 0.05;
+export const LEGEND_FATE_BONUS = 0.1;
 /** Marco do Conselheiro: 5M de jogadores na campanha ou a primeira campanha concluída. */
 /** Pontos da Editora que cada publicação de saga rende. */
 export const PUBLICATIONS_PER_PUBLISH = 3;
@@ -276,7 +276,7 @@ export const CAMPAIGN_RULES: CampaignRuleData[] = [
     icon: '/icons/tavern.svg',
     desc: 'Só seis tipos de construção podem existir ao mesmo tempo na campanha; vender um tipo inteiro abre espaço para outro.',
     restriction: 'Até 6 tipos de construção',
-    prodBonus: 0.4,
+    prodBonus: 0.6,
     fateBonus: 0,
   },
   {
@@ -937,8 +937,8 @@ export function sellRefund(baseCost: number, owned: number, amount: number): num
 export const FATE_PLAYERS_PER_POINT = 100000;
 
 /**
- * Destino por campanha cresce uma década por ponto: 100 mil jogadores valem 1,
- * 1 milhão vale 2, 10 milhões valem 3. A curva logarítmica impede que uma
+ * Destino por campanha cresce duas unidades por década: 100 mil jogadores valem
+ * 2, 1 milhão vale 4, 10 milhões valem 6. A curva logarítmica impede que uma
  * campanha muito funda pague milhares de Destino de uma vez — a árvore de 47
  * bênçãos é uma meta de muitas campanhas, não de uma.
  */
@@ -947,20 +947,27 @@ export function getLegendProdBonus(state: GameState): number {
   return 1 + LEGEND_PROD_BONUS * state.legends;
 }
 
-/** +5% de Destino por Lenda publicada. */
+/** +10% de Destino por Lenda publicada. */
 export function getLegendFateBonus(state: GameState): number {
   return 1 + LEGEND_FATE_BONUS * state.legends;
 }
 
+/** Tipos distintos de construção de Destino que valem +1 ponto por campanha. */
+export const FATE_BUILDINGS_PER_POINT = 3;
+/** Teto do bônus de construções: a largura não pode engolir a profundidade da campanha. */
+export const FATE_BUILDING_BONUS_CAP = 4;
+
 /**
- * Bônus de Destino das construções: cada tipo construído soma +1 ponto ao ganho
- * de toda campanha. Conta uma vez por tipo, para multiplicar cópias não virarem
- * uma máquina de Destino.
+ * Bônus de Destino das construções: cada 3 tipos construídos somam +1 ponto ao
+ * ganho de toda campanha, até +4. Conta uma vez por tipo, para multiplicar
+ * cópias não virar uma máquina de Destino, e cresce devagar para que uma
+ * campanha funda ainda pague mais que uma taverna completa e rasa.
  */
 export function getFateBuildingBonus(state: GameState): number {
-  return buildingsData.filter(
+  const types = buildingsData.filter(
     (building) => building.givesFatePoint && (state.buildings[building.id] ?? 0) > 0,
   ).length;
+  return Math.min(FATE_BUILDING_BONUS_CAP, Math.floor(types / FATE_BUILDINGS_PER_POINT));
 }
 
 /** Bênção do Amplificador + Lendas + Editora + regras, aplicadas ao ganho de Destino. */
@@ -976,9 +983,12 @@ export function getFateGain(state: GameState): number {
   if (players < FATE_PLAYERS_PER_POINT) return 0;
   // O epsilon evita que uma potência exata (ex.: 1e6) caia para 0.999… e perca o ponto.
   const decades = Math.floor(Math.log10(players / FATE_PLAYERS_PER_POINT) + 1e-9) + 1;
+  // Duas unidades por década: com o bônus de construções limitado a +4, a
+  // profundidade da campanha volta a valer mais que apenas ter 12 tipos.
+  const depth = decades * 2;
   // Os bônus multiplicam os pontos já calculados. Dentro do log, +25% de
   // Amplificador quase nunca virava um ponto a mais e a bênção não pagava.
-  return Math.max(1, Math.floor((decades + getFateBuildingBonus(state)) * getFateGainMultiplier(state)));
+  return Math.max(1, Math.floor((depth + getFateBuildingBonus(state)) * getFateGainMultiplier(state)));
 }
 
 /** Jogadores que a campanha atual precisa para o próximo ponto de Destino. */
@@ -986,7 +996,7 @@ export function getNextFatePlayers(state: GameState): number {
   const multiplier = getFateGainMultiplier(state);
   const targetDecades = Math.max(
     1,
-    Math.ceil((getFateGain(state) + 1) / multiplier - getFateBuildingBonus(state)),
+    Math.ceil(((getFateGain(state) + 1) / multiplier - getFateBuildingBonus(state)) / 2),
   );
   return Math.ceil(FATE_PLAYERS_PER_POINT * 10 ** (targetDecades - 1));
 }

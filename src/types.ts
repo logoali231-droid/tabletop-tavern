@@ -271,7 +271,7 @@ export interface BuildingData {
   flavor: string;
   icon: string;
   yield: Partial<Record<ResourceType, number>>;
-  /** +1 Destino por campanha enquanto o tipo estiver construído (conta uma vez por tipo). */
+  /** Conta para o bônus de Destino por campanha (1 ponto a cada 3 tipos construídos). */
   givesFatePoint?: boolean;
   req: (state: GameState) => boolean;
   reqHint: string;

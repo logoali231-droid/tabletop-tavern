@@ -1,6 +1,6 @@
 import { MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BossEncounter, BuyAmount, GameState, ModalId } from './types';
-import { achievementsData, buildingsData, questsData, researchData, upgradesData } from './data/gameData';
+import { achievementsData, buildingsData, prestigeUpgradesData, questsData, researchData, upgradesData } from './data/gameData';
 import { shadowAchievementsData } from './data/shadowAchievements';
 import { formatNumber, setNumberNotation } from './utils/format';
 import { playSound } from './utils/sound';
@@ -252,6 +252,8 @@ export default function App() {
   const [eventLog, setEventLog] = useState<GameEvent[]>([]);
   const [undo, setUndo] = useState<UndoSnapshot | null>(null);
   const undoTimer = useRef<number | null>(null);
+  /** Último resultado de compra ou venda, lido em voz alta pela região aria-live. */
+  const [announcement, setAnnouncement] = useState('');
   const eventId = useRef(0);
   /** Momento do último save local; a nuvem só sobrescreve se estiver mais nova que isto. */
   const lastSaveAt = useRef(boot.state.lastSeen);
@@ -1013,9 +1015,12 @@ export default function App() {
     playSound('buy', before.soundOn);
     stateRef.current = next;
     setState(next);
+    const bought = buildingsData.find((entry) => entry.id === id);
+    setAnnouncement(
+      `${bought?.name ?? 'Construção'} comprada. Agora você tem ${next.buildings[id] ?? 0}.`,
+    );
     if (amount !== 1) {
-      const building = buildingsData.find((entry) => entry.id === id);
-      offerUndo(before, building ? `${building.name} em lote` : 'compra em lote');
+      offerUndo(before, bought ? `${bought.name} em lote` : 'compra em lote');
     }
   };
 
@@ -1026,9 +1031,12 @@ export default function App() {
     playSound('click', before.soundOn);
     stateRef.current = next;
     setState(next);
+    const sold = buildingsData.find((entry) => entry.id === id);
+    setAnnouncement(
+      `${sold?.name ?? 'Construção'} vendida. Agora você tem ${next.buildings[id] ?? 0}.`,
+    );
     if (amount !== 1) {
-      const building = buildingsData.find((entry) => entry.id === id);
-      offerUndo(before, building ? `${building.name} em lote` : 'venda em lote', 'venda');
+      offerUndo(before, sold ? `${sold.name} em lote` : 'venda em lote', 'venda');
     }
   };
 
@@ -1056,6 +1064,8 @@ export default function App() {
     if (!tryBuyPrestige(stateRef.current, id, cost)) return;
     playSound('upgrade', stateRef.current.soundOn);
     setState((previous) => tryBuyPrestige(previous, id, cost) ?? previous);
+    const blessing = prestigeUpgradesData.find((entry) => entry.id === id);
+    setAnnouncement(`${blessing?.name ?? 'Bênção'} comprada por ${cost} Destino.`);
   };
 
   const doPrestige = () => {
@@ -1572,6 +1582,7 @@ export default function App() {
         <div
           className="floating-text"
           key={particle.id}
+          aria-hidden="true"
           style={{ left: particle.x, top: particle.y }}
         >
           +{formatNumber(particle.value)}
@@ -1585,7 +1596,9 @@ export default function App() {
         </div>
       ) : null}
 
-      <div className="toast-stack">
+      <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
+
+      <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map((toast) => (
           <div className="toast" key={toast.id}>
             <img src={toast.icon} alt="" className="toast-icon" />
