@@ -30,6 +30,7 @@ body {
   color: var(--text-main);
   font-family: 'Open Sans', sans-serif;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 button { font-family: inherit; }
@@ -47,6 +48,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   flex-direction: column;
   gap: 16px;
   min-height: calc(100vh - 86px);
+  min-height: calc(100dvh - 86px);
 }
 
 /* ---------- icons ---------- */
@@ -273,6 +275,10 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   gap: 6px;
   cursor: pointer;
   transition: transform 0.08s, box-shadow 0.2s, border-color 0.2s;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   z-index: 1;
 }
 
@@ -332,6 +338,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   gap: 10px;
   padding: 12px;
   max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 150px);
   align-self: start;
   position: relative;
 }
@@ -717,6 +724,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   width: 560px;
   max-width: 100%;
   max-height: 90vh;
+  max-height: 90dvh;
   background: linear-gradient(180deg, #332414, var(--panel-bg) 20%);
   border: 2px solid var(--border-color);
   border-radius: 14px;
@@ -1802,6 +1810,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   align-items: center;
   gap: 12px;
   padding: 8px 20px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   background: rgba(14, 9, 5, 0.95);
   border-top: 1px solid var(--border-soft);
   font-size: 0.78rem;
@@ -1951,7 +1960,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   /* The top bar wraps tall here, so notifications live above the news ticker. */
   .toast-stack {
     top: auto;
-    bottom: 46px;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     right: 12px;
     width: auto;
@@ -1959,7 +1968,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   }
   .clicker { min-height: 460px; }
   .shop { max-height: none; }
-  .shop-scroll { max-height: 62vh; }
+  .shop-scroll { max-height: none; overflow-y: visible; }
   .topbar { padding: 10px 12px; }
   .resource { padding: 5px 9px; }
   .resource-rate { display: none; }
@@ -1976,7 +1985,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
   .seed-palette { grid-template-columns: 1fr; }
   .die-grid { grid-template-columns: 1fr; }
   .studio-grid { grid-template-columns: 1fr; }
-  .news { font-size: 0.7rem; padding: 7px 12px; }
+  .news { font-size: 0.7rem; padding: 7px 12px calc(7px + env(safe-area-inset-bottom, 0px)); }
   .topbar-actions .btn { padding: 8px 10px; font-size: 0.8rem; }
 }
 
@@ -2176,7 +2185,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 .boss-card {
   position: fixed;
   left: 16px;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 8500;
   width: min(320px, calc(100vw - 32px));
   padding: 12px 14px;
@@ -2200,7 +2209,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 .boss-hit { width: 100%; }
 
 @media (max-width: 640px) {
-  .boss-card { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .boss-card { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: auto; }
 }
 
 /* ---------- Árvore da Editora ---------- */
@@ -2362,7 +2371,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 .pest-wrap {
   position: fixed;
   right: 18px;
-  bottom: 58px;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
   z-index: 8600;
 }
 
@@ -2419,7 +2428,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 
 @media (max-width: 760px) {
   .artifice-summary { grid-template-columns: 1fr 1fr; }
-  .pest-wrap { right: 10px; bottom: 54px; }
+  .pest-wrap { right: 10px; bottom: calc(54px + env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (max-width: 560px) {
@@ -2428,7 +2437,7 @@ h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.3px; }
 }
 
 @media (max-width: 640px) {
-  .pest-wrap.raised { bottom: 236px; }
+  .pest-wrap.raised { bottom: calc(236px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ---------- familiar, festival e panteão ---------- */
@@ -3186,7 +3195,7 @@ html[data-contrast='high'] :focus-visible {
 .undo-bar {
   position: fixed;
   left: 50%;
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 4800;
   display: flex;
@@ -3202,7 +3211,7 @@ html[data-contrast='high'] :focus-visible {
 .undo-bar .btn { padding: 5px 10px; font-size: 0.72rem; }
 
 @media (max-width: 700px) {
-  .undo-bar { bottom: 12px; max-width: calc(100vw - 24px); }
+  .undo-bar { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 24px); }
 }
 
 /* ---------- prévia de reset ---------- */
